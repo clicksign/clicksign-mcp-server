@@ -9,6 +9,12 @@ export const SKILLS_ALLOWED_TO_NAME_THE_LEGACY_API_ONLY_TO_REDIRECT_AWAY_FROM_IT
   'start-clicksign-integration',
 ]);
 
+// ClickFlow is a separate product, not the legacy API: its routes live under /api/v1 on its own hosts and its
+// signature step reuses the API 3.0 vocabulary (auths, signer_key). A skill listed here is still checked for
+// every other legacy signal.
+export const SKILLS_ALLOWED_TO_USE_THE_CLICKFLOW_API = new Set(['start-clickflow-integration']);
+const SIGNALS_SHARED_WITH_CLICKFLOW = new Set(['/api/v1', 'auths', 'signer_key']);
+
 const LEGACY_API_SIGNALS = [
   [/\/api\/v1\b/, '/api/v1'],
   [/\/api\/v2\b/, '/api/v2'],
@@ -76,6 +82,15 @@ export function findLegacyApiViolations(root) {
   const violations = [];
   for (const { name, dir } of skillDirectories(root)) {
     if (SKILLS_ALLOWED_TO_FULLY_CITE_THE_LEGACY_API.has(name)) continue;
+    if (SKILLS_ALLOWED_TO_USE_THE_CLICKFLOW_API.has(name)) {
+      for (const file of markdownFilesIn(dir)) {
+        const text = readFileSync(file, 'utf8');
+        for (const { label, line } of legacyApiSignalsIn(text)) {
+          if (!SIGNALS_SHARED_WITH_CLICKFLOW.has(label)) violations.push(`${file}:${line}: found "${label}"`);
+        }
+      }
+      continue;
+    }
     const mayNameItOnlyToRedirectAwayFromIt = SKILLS_ALLOWED_TO_NAME_THE_LEGACY_API_ONLY_TO_REDIRECT_AWAY_FROM_IT.has(
       name,
     );

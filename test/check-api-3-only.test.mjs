@@ -135,4 +135,28 @@ describe('findLegacyApiViolations', () => {
     assert.ok(violations.some((v) => v.includes('/api/v1') && v.includes('fenced code block')));
     assert.ok(violations.some((v) => v.includes('access_token')));
   });
+
+  it('lets the ClickFlow skill use the ClickFlow routes and the signature vocabulary', () => {
+    const dir = copyRepo();
+    const skill = join(dir, 'skills', 'start-clickflow-integration');
+    writeFileSync(
+      join(skill, 'SKILL.md'),
+      '---\nname: start-clickflow-integration\ndescription: Demo.\n---\n\n' +
+        'Create the flow with POST /api/v1/flows and set `auths` and `signer_key` in the signature step.\n',
+    );
+    assert.deepEqual(findLegacyApiViolations(dir), []);
+  });
+
+  it('still flags the ClickFlow skill when it uses another legacy signal', () => {
+    const dir = copyRepo();
+    const skill = join(dir, 'skills', 'start-clickflow-integration');
+    writeFileSync(
+      join(skill, 'SKILL.md'),
+      '---\nname: start-clickflow-integration\ndescription: Demo.\n---\n\n' +
+        'Call /api/v2/documents and store the `request_signature_key`.\n',
+    );
+    const violations = findLegacyApiViolations(dir);
+    assert.ok(violations.some((v) => v.includes('/api/v2')));
+    assert.ok(violations.some((v) => v.includes('request_signature_key')));
+  });
 });
