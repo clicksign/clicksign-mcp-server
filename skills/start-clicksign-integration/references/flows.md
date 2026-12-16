@@ -7,10 +7,10 @@ Raw HTTP, so the agent translates it into the developer's language and HTTP clie
 ```http
 POST {{BASE_URL}}/api/v3/envelopes
 
-{"data": {"type": "envelopes", "attributes": {"name": "Contrato exemplo", "deadline_at": "{{DEADLINE_AT}}", "auto_close": true, "locale": "pt-BR", "block_after_refusal": true, "remind_interval": 3, "deadline_partial_signature_action": "closed"}}}
+{"data": {"type": "envelopes", "attributes": {"name": "Contrato exemplo", "deadline_at": "{{DEADLINE_AT}}", "auto_close": true, "locale": "pt-BR", "block_after_refusal": true, "remind_interval": 3}}}
 ```
 
-Keep `data.id` as `envelope_id`. These attributes are sent explicitly per the decide-silently defaults in [decisions.md](decisions.md), instead of relying on the API's own defaults.
+Keep `data.id` as `envelope_id`. These attributes are sent explicitly per the decide-silently defaults in [decisions.md](decisions.md), instead of relying on the API's own defaults. `deadline_partial_signature_action` is left out on purpose: it works only on accounts where Clicksign enabled it (the API answers `400` otherwise), and when omitted the stored value is `closed`.
 
 Source: https://developers.clicksign.com/reference/api-criar-envelope.md, https://developers.clicksign.com/reference/envelope-campos-e-regras-de-negocio.md
 
@@ -64,7 +64,7 @@ POST {{BASE_URL}}/api/v3/envelopes/{{envelope_id}}/requirements
 
 Repeat both for every document the signer signs; activation fails without them. For many documents or signers, send the requirements in one `POST .../bulk_requirements` call with `atomic:operations` instead of looping this endpoint, and use the same `bulk_requirements` call to add requirements for a signer added after activation (`running`).
 
-Documented `role` values: `sign`, `party`, `witness`, `contractor`, `contractee`, `approve`, `receipt`. Documented `auth` values: `email`, `sms`, `whatsapp`, `pix`, `icp_brasil`, `selfie`, `handwritten`, `official_document`, `liveness`, `facial_biometrics`, `embedded_signature`, `presential`, `auto_signature`. A value the developer needs that is not in these lists is a question, not a silent choice: see [decisions.md](decisions.md) and [limits.md](limits.md).
+Common `role` values: `sign`, `party`, `witness`, `contractor`, `contractee`, `approve`, `receipt`; the full list is the table "Todas as qualificações" on the qualification page (about 80 roles, such as `landlord`, `tenant` and `donor`). Documented `auth` values: `email`, `sms`, `whatsapp`, `pix`, `icp_brasil`, `registro_civil`, `selfie`, `handwritten`, `official_document`, `liveness`, `facial_biometrics`, `embedded_signature`, `presential`, `auto_signature`. Combination rules: `icp_brasil` and `registro_civil` combine with another `auth` only when it is `handwritten` and there is a positioned rubric; `embedded_signature` does not combine; `auto_signature` stands alone; `email`, `sms`, `whatsapp` and `presential` share a single token. A value the developer needs that is not in these lists is a question, not a silent choice: see [decisions.md](decisions.md) and [limits.md](limits.md).
 
 Source: https://developers.clicksign.com/reference/criar-requisito-qualificacao.md, https://developers.clicksign.com/reference/criar-requisito-de-autenticacao.md, https://developers.clicksign.com/docs/adicionar-requisito-de-qualificacao.md, https://developers.clicksign.com/docs/tipos-de-requisitos-de-autenticacao.md, https://developers.clicksign.com/reference/bulk-requirements.md, https://developers.clicksign.com/docs/docs-requisitos.md
 

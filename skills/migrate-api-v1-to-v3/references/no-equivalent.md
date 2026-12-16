@@ -5,8 +5,8 @@ When the code uses one of these, explain the difference, give the alternative an
 ## Sign through the API (`POST /api/v1/sign`)
 
 - **1.9:** the application decides when to sign. Signer with `auths: ["api"]`, a `secret` delivered by Clicksign after an authorization term, and a call with `request_signature_key` + `secret_hmac_sha256`.
-- **3.0:** there is no `/sign` endpoint. Use automatic signature: request the term once with `POST /api/v3/auto_signature/terms`; the account admin and the signer sign it. In each envelope, create the signer with exactly the same `name`, `email`, `documentation` and `birthday` as the term, and an authentication requirement `auth: auto_signature`. The API validates the term when the requirement is created.
-- **Limitations:** the signature happens automatically when the envelope reaches the signer's `group`, not when the application calls an endpoint. To control the moment, put the signer in a later `group` or activate the envelope only when it should sign. Only accounts registered as a company (pessoa jurídica) with company data filled in. Not combinable with in-person signature. The HMAC secret code is removed. If the sandbox account answers `403` to the term or to `auth: auto_signature`, ask Clicksign before changing the approach.
+- **3.0:** there is no `/sign` endpoint. Use automatic signature: request the term once with `POST /api/v3/auto_signature/terms`; the account admin and the signer sign it. In each envelope, create the signer with exactly the same `documentation`, `birthday` and `email` as the term (the three fields the comparison uses), and an authentication requirement `auth: auto_signature`. The API validates the term when the requirement is created.
+- **Limitations:** the signature happens automatically when the envelope reaches the signer's `group`, not when the application calls an endpoint. To control the moment, activate the envelope only when it should sign (how to place a signer in a later `group` is not documented, see `concepts.md`). Only accounts registered as a company (pessoa jurídica) with company data filled in. Not combinable with in-person signature. The HMAC secret code is removed. If the sandbox account answers `403` to the term or to `auth: auto_signature`, ask Clicksign before changing the approach.
 - Sources: https://developers.clicksign.com/docs/comparativo-tecnico.md, https://developers.clicksign.com/docs/assinatura-automatica.md, https://developers.clicksign.com/reference/api-criar-termo.md, https://developers.clicksign.com/docs/introducao-a-assinatura-presencial.md
 
 ## Batch (`POST /api/v1/batches`)
@@ -52,7 +52,7 @@ When the code uses one of these, explain the difference, give the alternative an
 ## Editing a signer
 
 - **1.9:** the signer exists on its own; it can be removed from a document (`DELETE /api/v1/lists/{key}`) and added again.
-- **3.0:** a signer cannot be changed after it is created. Delete it (only if it has not started signing) and create a new one; in a `running` envelope, its requirements go through `bulk_requirements`.
+- **3.0:** a signer cannot be changed after it is created. Delete it (refused once any of its documents was signed) and create a new one; in a `running` envelope, its requirements go through `bulk_requirements`.
 - Sources: https://developers.clicksign.com/v1.0/docs/remover-signatario-de-documeto.md, https://developers.clicksign.com/v1.0/docs/adicionar-signatario-a-documento.md, https://developers.clicksign.com/docs/signatarios.md, https://developers.clicksign.com/reference/api-excluir-signatario.md
 
 ## `sign_as` values missing from the 3.0 docs
