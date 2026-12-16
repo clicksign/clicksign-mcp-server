@@ -101,7 +101,6 @@ The 1.9 index lists only part of the legacy pages. The other legacy pages follow
 | Custom token event | https://developers.clicksign.com/reference/criar-evento-customizado.md |
 | Image event | https://developers.clicksign.com/reference/criar-evento-com-imagem-para-o-documento.md |
 | Widget Embedded | https://developers.clicksign.com/docs/implementando-o-widget-embedded.md |
-| Embedded signature (no token) | https://developers.clicksign.com/docs/assinatura-incorporada-implementacoes-e-testes.md |
 | Embedded signature: installation | https://developers.clicksign.com/docs/instalacao-de-widget-assinatura-tokenless.md |
 | In-person signature (concepts, compatibility) | https://developers.clicksign.com/docs/introducao-a-assinatura-presencial.md |
 | In-person signature | https://developers.clicksign.com/reference/fluxo-completo-da-assinatura-presencial.md |

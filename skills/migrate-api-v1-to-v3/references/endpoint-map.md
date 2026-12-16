@@ -162,4 +162,4 @@ Sources: https://developers.clicksign.com/reference/api-listar-documentos.md, ht
 | Rest of the API | `endpoint`, `origin`, `mount`, `unmount`, `on('loaded' / 'signed' / 'resized')` | Same |
 | No-token signature | `tokenlessWidget.js` + `TokenlessWidget` (beta, closed to new customers) | `auth: embedded_signature` requirement + `noWidget` client, started with the signer id |
 
-Sources: https://developers.clicksign.com/docs/implementando-o-widget-embedded.md, https://developers.clicksign.com/docs/assinatura-incorporada-implementacoes-e-testes.md, https://developers.clicksign.com/docs/instalacao-de-widget-assinatura-tokenless.md
+Sources: https://developers.clicksign.com/docs/implementando-o-widget-embedded.md, https://developers.clicksign.com/docs/instalacao-de-widget-assinatura-tokenless.md
