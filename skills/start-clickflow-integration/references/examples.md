@@ -2,7 +2,7 @@
 
 Source: https://developers.clicksign.com/docs/flow-exemplos.md. Start from the example closest to the developer's journey and adapt it: keys, names and templates are placeholders. Every example starts the execution with `"channel": "web"`; the channel is chosen at dispatch and can be changed.
 
-Each example has a recipe on the portal (`https://developers.clicksign.com/recipes/<slug>`). The collections repository (this repository) has the same journeys as ready requests, to try in Bruno, Postman or Insomnia on the sandbox.
+Each example has a recipe on the portal (`https://developers.clicksign.com/recipes/<slug>`). The collections repository, `clicksign/docs-clicksign-api` (not this repository), has the same journeys as ready requests, to try in Bruno, Postman or Insomnia on the sandbox.
 
 ## The basics (plain requests)
 
@@ -14,7 +14,7 @@ Each example has a recipe on the portal (`https://developers.clicksign.com/recip
 
 ## Pipelines (esteiras)
 
-Each has a recipe and, in the Orchestrator collection, an item "★ Esteira pronta — …" in the folder `exemplos-de-flows` (Bruno: `clickflow/orquestrador/bruno/flows/exemplos-de-flows`) that creates the flow.
+Each has a recipe and, in the Orchestrator collection, an item "★ Esteira pronta — …" in the folder `exemplos-de-flows` (Bruno, in the `clicksign/docs-clicksign-api` repository: `clickflow/orquestrador/bruno/flows/exemplos-de-flows`) that creates the flow.
 
 | Journey | Recipe slug |
 |---|---|
