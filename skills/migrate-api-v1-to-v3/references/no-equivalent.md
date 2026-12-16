@@ -72,7 +72,7 @@ Sources: https://developers.clicksign.com/v1.0/docs/adicionar-signatario-a-docum
 
 - **1.9:** beta, closed to new customers, `tokenlessWidget.js`.
 - **3.0:** `auth: embedded_signature` and the `noWidget` client from Clicksign's `embedded-test` repository, started with the signer id. It runs without an iframe.
-- Sources: https://developers.clicksign.com/v1.0/docs/instalacao-do-widget-assinatura-sem-token.md, https://developers.clicksign.com/v1.0/docs/implementacao-teste-tokenless.md, https://developers.clicksign.com/docs/instalacao-de-widget-assinatura-tokenless.md, https://developers.clicksign.com/docs/assinatura-incorporada-implementacoes-e-testes.md
+- Sources: https://developers.clicksign.com/v1.0/docs/instalacao-do-widget-assinatura-sem-token.md, https://developers.clicksign.com/v1.0/docs/implementacao-teste-tokenless.md, https://developers.clicksign.com/docs/instalacao-de-widget-assinatura-tokenless.md
 
 ## Clicksign operator calls
 
