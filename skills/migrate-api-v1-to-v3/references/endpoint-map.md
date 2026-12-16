@@ -92,8 +92,8 @@ Sources: https://developers.clicksign.com/reference/envelope-campos-e-regras-de-
 |---|---|
 | `name`, `email`, `phone_number`, `documentation`, `birthday`, `has_documentation` | Same attributes on the 3.0 signer |
 | `location_required_enabled` | Same attribute on the signer |
-| `communicate_by` (`email`, `whatsapp`; the 1.9 API also accepts `none` and `sms`, which the 1.9 pages do not list) | `communicate_events.signature_request` (`email`, `whatsapp`, `sms`, `none`) and `communicate_events.document_signed` (`email`, `whatsapp` only: ask before mapping `none` or `sms` there) |
-| `delivery` | `communicate_events.document_signed`. `delivery: none`, which the 1.9 pages do not list, has no documented `document_signed` value: ask |
+| `communicate_by` (`email`, `whatsapp`; the 1.9 API also accepts `none` and `sms`, which the 1.9 pages do not list) | `communicate_events.signature_request` (`email`, `whatsapp`, `sms`, `none`) and `communicate_events.document_signed` (`email`, `whatsapp`, `none`; `none` only on accounts where Clicksign enabled it, otherwise the API refuses the call; `sms` is not documented there: ask) |
+| `delivery` | `communicate_events.document_signed`. `delivery: none`, which the 1.9 pages do not list, maps to `document_signed: none`, available only on accounts where Clicksign enabled it: confirm the account before relying on it |
 | List `group` | Signer `group`, now per envelope instead of per document and assigned by the server (do not send it) |
 | List `refusable` | Signer `refusable` |
 | List `sign_as` | Qualification requirement `role` |
@@ -112,7 +112,7 @@ Each row becomes one `POST /envelopes/{id}/requirements` with `action: provide_e
 | `auths: ["whatsapp"]` | `whatsapp` | Same for WhatsApp. Only one token type per signer |
 | `auths: ["pix"]` | `pix` | CPF required |
 | `auths: ["icp_brasil"]` | `icp_brasil` | |
-| `auths: ["registro_civil"]` | None documented | The 1.9 API accepts it, but the 1.9 pages in `sources.md` do not list it, and no `registro_civil` `auth` is documented in 3.0. Ask the developer and Clicksign before mapping it |
+| `auths: ["registro_civil"]` | `registro_civil` | The 1.9 API accepts it, but the 1.9 pages in `sources.md` do not list it: confirm with the developer that the integration really used it. In 3.0 it combines with another `auth` only when the other is `handwritten` and the document has a positioned rubric, and the signer can be in up to 20 documents |
 | `auths: ["api"]` | `auto_signature` | Needs the automatic signature term, see `flows.md` |
 | `auths: ["tokenless"]` | `embedded_signature` | Signer gives name, CPF, birth date and location |
 | `auths: ["presential"]` | `presential` | Signer needs `signature_host` |
