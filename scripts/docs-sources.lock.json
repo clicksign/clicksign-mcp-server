@@ -3,6 +3,10 @@
     "updatedAt": "2026-10-07T23:20:21.000Z",
     "sha256": "0bbef0226e5ffc4517aa6a154b5543d14face9ebea1477df332bc512d2db7d07"
   },
+  "https://developers.clicksign.com/docs/aceite-e-notificacao.md": {
+    "updatedAt": "2026-12-16T14:11:10.000Z",
+    "sha256": "fbb0876abf44bff97e4c528fa89595bc9b2a5f5616c0d12452efdb4954d436a4"
+  },
   "https://developers.clicksign.com/docs/adicionar-requisito-de-qualificacao.md": {
     "updatedAt": "2026-10-02T14:58:35.000Z",
     "sha256": "dab7fdc14669c0fbd53744f69096475b865dfc2c894d9f560c4ed2fb2c08580c"
@@ -14,6 +18,10 @@
   "https://developers.clicksign.com/docs/ambientes-autenticacao-e-formato.md": {
     "updatedAt": "2026-10-02T15:18:15.000Z",
     "sha256": "c7aaeacf51f395f5dfda4d2757224e1ed858f0f9d90fc971a09211054784a6f1"
+  },
+  "https://developers.clicksign.com/docs/api-3-ou-clickflow.md": {
+    "updatedAt": "2026-12-16T15:40:12.000Z",
+    "sha256": "c1eb12b40d8f9a57efacad560b9998498e0a5343ce70f99b1aa4b8cb35f0eb23"
   },
   "https://developers.clicksign.com/docs/aproveitamento-de-assinaturas-parciais-em-documentos-expirados.md": {
     "updatedAt": "2026-10-02T16:14:15.000Z",
@@ -27,9 +35,25 @@
     "updatedAt": "2026-10-02T14:58:35.000Z",
     "sha256": "735c21e9561c1e672756d2b95cf34626d087970540d5ede7172149e3c55a1f6c"
   },
+  "https://developers.clicksign.com/docs/autenticacao.md": {
+    "updatedAt": "2026-12-16T14:10:34.000Z",
+    "sha256": "f1bc51b78344d18d6bca6fe1387e051deb262ab75304535edfa2109e4fc417cc"
+  },
   "https://developers.clicksign.com/docs/cancelamento-e-erros-comuns.md": {
     "updatedAt": "2026-10-02T14:58:35.000Z",
     "sha256": "15981c50189c38d8bc3314be8dd4db7ea9ddf98391943ac576ff86ccd2d755d7"
+  },
+  "https://developers.clicksign.com/docs/clickform.md": {
+    "updatedAt": "2026-12-16T14:10:34.000Z",
+    "sha256": "e71fe04a1a7ad8df00fe549f21ee46bce577dcdf144a1498544e8d0dc6d9acbd"
+  },
+  "https://developers.clicksign.com/docs/collections.md": {
+    "updatedAt": "2026-12-16T15:40:12.000Z",
+    "sha256": "a3a9719f58d0681dd56dd75b8f3a57c6187d24ec307a56e0a5b238616be436d4"
+  },
+  "https://developers.clicksign.com/docs/como-funciona-clickflow.md": {
+    "updatedAt": "2026-12-16T14:10:34.000Z",
+    "sha256": "8de24720e6e6830a53ad4d029bff995001fa7087bfe3f8be6c6ba280d655b507"
   },
   "https://developers.clicksign.com/docs/comparativo-tecnico.md": {
     "updatedAt": "2026-10-02T15:16:28.000Z",
@@ -87,6 +111,10 @@
     "updatedAt": "2026-10-02T14:58:35.000Z",
     "sha256": "372c72e6efc0a2f32c43801c0b2fc9dc874c4f6dce13b6c9062aa73254cbf540"
   },
+  "https://developers.clicksign.com/docs/faq-clickflow.md": {
+    "updatedAt": "2026-12-16T14:10:34.000Z",
+    "sha256": "90843ca2dab42e011d3f90ace36271a1df57b1a0871ec48dacafb88649264b22"
+  },
   "https://developers.clicksign.com/docs/faq-duvidas-e-problemas-comuns.md": {
     "updatedAt": "2026-10-09T20:56:26.000Z",
     "sha256": "cabb41fe24f9d3de39a7439c2d1620a7434fe405a515219821950ae1d208116f"
@@ -94,6 +122,38 @@
   "https://developers.clicksign.com/docs/faq-migracao.md": {
     "updatedAt": "2026-10-02T16:18:46.000Z",
     "sha256": "09ce5fdc59f1a7ab5630119ff391d5ab32741cbdd69699906f7af0cb8461ce63"
+  },
+  "https://developers.clicksign.com/docs/flow-executor.md": {
+    "updatedAt": "2026-12-16T15:40:12.000Z",
+    "sha256": "3f1a348ba7e24de92c38685524f5ce90fbc4019231b5b6aa2388f84e983164c2"
+  },
+  "https://developers.clicksign.com/docs/flow-exemplos.md": {
+    "updatedAt": "2026-12-16T15:40:12.000Z",
+    "sha256": "5fba19acaee8b20a2b6e0c8f128533d7e19ab8c71cb7714467cabcee80749913"
+  },
+  "https://developers.clicksign.com/docs/flow-orquestrador.md": {
+    "updatedAt": "2026-12-16T15:40:12.000Z",
+    "sha256": "75923be056c51ac2fe893b5f20f29a3aae1e842291b9f948f634c982ee3f7e33"
+  },
+  "https://developers.clicksign.com/docs/flow-primeiros-passos.md": {
+    "updatedAt": "2026-12-16T15:40:12.000Z",
+    "sha256": "aa4f477f7d1f6d3f2f22422b886b394e35d332c0e20340727e4ea5371c18d428"
+  },
+  "https://developers.clicksign.com/docs/flow-webhooks.md": {
+    "updatedAt": "2026-12-16T15:40:12.000Z",
+    "sha256": "b2d770ca4c51ca0c3af510cf9285cd3305836bf9d577c918c3919b2fe6b3c572"
+  },
+  "https://developers.clicksign.com/docs/form-criar-utilizar.md": {
+    "updatedAt": "2026-12-08T19:45:59.000Z",
+    "sha256": "4b87f59a0d59691d5016a31be22edd2e9c337d85e84d28f6be7bbeeaf458d6cf"
+  },
+  "https://developers.clicksign.com/docs/form-primeiros-passos.md": {
+    "updatedAt": "2026-12-03T14:32:19.000Z",
+    "sha256": "a7a96ecb30727e74b109d7fe9eb968851fb2a99a21f3a1322cc7cf6eaab303e8"
+  },
+  "https://developers.clicksign.com/docs/form-webhooks.md": {
+    "updatedAt": "2026-12-08T17:39:42.000Z",
+    "sha256": "b966aa4c33a8d845930db1b6d935c87ce0345703380380e1dd631efaf7f00af7"
   },
   "https://developers.clicksign.com/docs/gerenciamento-consultas-envelope.md": {
     "updatedAt": "2026-10-02T15:18:15.000Z",
@@ -135,6 +195,14 @@
     "updatedAt": "2026-10-23T21:05:26.000Z",
     "sha256": "627ce3a1d77b2cd1dad08cec0a85314814c4690e42f200301ae6ed1d53264c40"
   },
+  "https://developers.clicksign.com/docs/introducao-clickflow.md": {
+    "updatedAt": "2026-12-16T16:02:56.000Z",
+    "sha256": "a85b6a1a2cf1f1016636fd9c00435027415ef291c03983dac0ffba6b10b52091"
+  },
+  "https://developers.clicksign.com/docs/kyc.md": {
+    "updatedAt": "2026-12-16T14:10:34.000Z",
+    "sha256": "9518e4a9cbb3bf04aa041c29d5be8c6eb39e3d68275dcc517c2e1e6479ee1b26"
+  },
   "https://developers.clicksign.com/docs/limite-de-requisicoes.md": {
     "updatedAt": "2026-10-09T18:54:00.000Z",
     "sha256": "41b03834e5cf21219407b5ad07b5288312e1f44ff24e44937fdbf0f0268d1a35"
@@ -150,6 +218,14 @@
   "https://developers.clicksign.com/docs/migracao-da-api-19-para-30.md": {
     "updatedAt": "2026-10-02T15:18:15.000Z",
     "sha256": "7cda5f4c6b66831c14b7dfba4f67567c08fc1cc204a179ca50e4935ceb330481"
+  },
+  "https://developers.clicksign.com/docs/modulo-de-assinatura.md": {
+    "updatedAt": "2026-12-16T14:10:34.000Z",
+    "sha256": "4799cf130fe08fdf15bf3b9b2be74c197cc2941dca2f5decc05459c5380b473d"
+  },
+  "https://developers.clicksign.com/docs/modulos.md": {
+    "updatedAt": "2026-12-03T21:20:15.000Z",
+    "sha256": "b450f8cd5b33f0fcf92bb08ace0893c37e2293a37032e18ba3f765710188a828"
   },
   "https://developers.clicksign.com/docs/notificacoes.md": {
     "updatedAt": "2026-09-29T13:36:16.000Z",
@@ -190,6 +266,10 @@
   "https://developers.clicksign.com/llms.txt": {
     "updatedAt": null,
     "sha256": "39be283073a4c08a6bdf293c492bb0f7aa761ae4e6cd30301ab5d146d2b230a0"
+  },
+  "https://developers.clicksign.com/recipes/clickform-criar-formulario-versao-run.md": {
+    "updatedAt": "2026-12-03T14:26:28.000Z",
+    "sha256": "beea024d1d7aeab74cafe2c48d20bca2cc9614b37aefad4966226306d21e8703"
   },
   "https://developers.clicksign.com/reference/api-criar-aceite-whatsapp.md": {
     "updatedAt": "2026-07-20T13:56:39.000Z",
@@ -394,6 +474,30 @@
   "https://developers.clicksign.com/reference/notificacao-campos-e-regras-de-negocio.md": {
     "updatedAt": "2026-09-15T14:39:04.000Z",
     "sha256": "488133aff91b6202798e0cffec8272c3feb4365fe28f0c62f74c806e67d0d960"
+  },
+  "https://developers.clicksign.com/reference/orq-criar-flow.md": {
+    "updatedAt": "2026-12-03T17:03:50.000Z",
+    "sha256": "bf1a578194af9c0e46fcc15d47704ac835b2bd6bdc178dd7bcae45e2572b382e"
+  },
+  "https://developers.clicksign.com/reference/orq-listar-flows.md": {
+    "updatedAt": "2026-09-28T18:15:22.000Z",
+    "sha256": "62161e464228af38c5b04b549dea8025deb42eb46941e5618489951b2f52657d"
+  },
+  "https://developers.clicksign.com/reference/orq-publicar-flow.md": {
+    "updatedAt": "2026-12-03T13:16:57.000Z",
+    "sha256": "1bebff529930593beefd814676591b165a6b7d63845121c6a88cf2cd7699f477"
+  },
+  "https://developers.clicksign.com/reference/runner-detalhes-execucao.md": {
+    "updatedAt": "2026-12-03T14:01:34.000Z",
+    "sha256": "6ebe9d3a54c87bc93071f1ee30a31321d5caaae3043d8b1e6351d37b8679e826"
+  },
+  "https://developers.clicksign.com/reference/runner-executar-flow.md": {
+    "updatedAt": "2026-12-03T20:40:01.000Z",
+    "sha256": "c295f9ae87dd0b5155dee92e1f1bbac95d69c65dc9e670c31301657549c9d865"
+  },
+  "https://developers.clicksign.com/reference/runner-listar-steps.md": {
+    "updatedAt": "2026-12-03T13:16:57.000Z",
+    "sha256": "7c377248ec22f80cca32b25e892ec4b37d5e200bae906f592d8fb24a644f0cda"
   },
   "https://developers.clicksign.com/reference/signatario-campos-e-regras-de-negocio.md": {
     "updatedAt": "2026-09-15T14:39:04.000Z",
