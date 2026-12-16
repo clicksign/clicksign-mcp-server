@@ -2,6 +2,8 @@
 
 Read-only scan. Never open `.env` or a secrets file; read only variable names from `.env.example` or the configuration schema.
 
+A search that prints matching lines opens the file too. Exclude `.env*`, key and certificate files, and local state files (for example a JSON that keeps signed URLs, tokens or sessions) from every glob and grep, and prefer lists of file names (`grep -l`, a file listing) over printed lines. If a search shows a real secret anyway, do not repeat it: tell the developer in one sentence that it is now in the conversation history and should be revoked and generated again, the production token first.
+
 ## What to look for
 
 | Look for | Why it matters |
