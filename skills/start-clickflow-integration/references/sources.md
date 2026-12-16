@@ -1,8 +1,8 @@
 # Official sources
 
-Every page below is the official Clicksign documentation, served as Markdown, and it is the source of truth: the reference files of this skill distill it (reviewed on 2026-12-16) and the live page wins when they disagree. The skill reads the pages marked **Read every run** at the start of each run, and the pages marked **Read when needed** when the journey or the payload calls for them. Fetch each page once per run. Do not use any other source.
+Every page below is the official Clicksign documentation, served as Markdown, and it is the source of truth: the reference files of this skill distill it (reviewed on 2026-12-16) and a fetched page wins when they disagree. You should not need to fetch most of them: the reference files already carry what the default journey needs, so do not fetch a page to double-check something they state. Fetch one page only for a field, enum, response, step type or limit they do not spell out, or for a gap [limits.md](limits.md) flags. Fetch each page once per run. Do not use any other source.
 
-**Read every run:** `flow-primeiros-passos`, `flow-orquestrador`, `flow-executor` and `flow-webhooks`. **Read when needed:** the module page of each step type in the journey (for a `form` step, also `form-primeiros-passos` and `form-criar-utilizar`, before designing the schema), `api-3-ou-clickflow` when deciding between the API 3.0 and ClickFlow, `flow-exemplos` and the recipe when starting from an example, and the reference page of an endpoint before building its payload.
+**Fetch only when needed:** `flow-primeiros-passos`, `flow-orquestrador`, `flow-executor` and `flow-webhooks`, for a field, enum, host or event the reference files do not spell out; the module page of each step type in the journey (for a `form` step, also `form-primeiros-passos` and `form-criar-utilizar`, when `form.md` does not settle the schema); `api-3-ou-clickflow` when deciding between the API 3.0 and ClickFlow; `flow-exemplos` and the recipe when starting from an example; and the reference page of an endpoint before building a payload whose options the files do not settle.
 
 ## Index
 

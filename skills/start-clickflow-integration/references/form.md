@@ -4,7 +4,7 @@ Sources: https://developers.clicksign.com/docs/clickform.md, https://developers.
 
 A `form` step needs a form **version** (`version_key`) before the flow is created. This skill designs the form and generates the files that create it; the developer runs them with their own token. The skill never calls the ClickForm API and never holds a token.
 
-Read the pages above at run time when the journey has a `form` step (see [sources.md](sources.md)): field types, options and rules change with the product, and the live page wins over this file.
+Fetch the pages above only when this file does not spell out a field type, option or rule the schema needs (see [sources.md](sources.md)): field types, options and rules change with the product, and a fetched page wins over this file.
 
 ## What to generate
 
