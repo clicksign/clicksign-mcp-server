@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -207,6 +207,27 @@ describe('validate', () => {
     assertError(validate(dir), /hooks\/hooks\.json: the matcher of a group in hooks\.PreToolUse must be a string/);
     editJson(dir, 'hooks/hooks.json', (data) => delete data.hooks.PreToolUse[0].matcher);
     assert.equal(validate(dir).errors.some((entry) => /matcher/.test(entry)), false);
+  });
+
+  it('requires a hook on PreToolUse', () => {
+    const dir = copyRepo();
+    editJson(dir, 'hooks/hooks.json', (data) => (data.hooks = { PostToolUse: data.hooks.PreToolUse }));
+    assertError(validate(dir), /hooks\/hooks\.json: must register at least one hook in "PreToolUse"/);
+    editJson(dir, 'hooks/hooks.json', (data) => (data.hooks = {}));
+    assertError(validate(dir), /must register at least one hook in "PreToolUse"/);
+  });
+
+  it('rejects a hook script that is a link to a file outside hooks/', (context) => {
+    const dir = copyRepo();
+    writeFileSync(join(dir, 'outside.mjs'), '// outside\n');
+    try {
+      symlinkSync(join(dir, 'outside.mjs'), join(dir, 'hooks', 'linked.mjs'));
+    } catch {
+      context.skip('this system does not allow creating links');
+      return;
+    }
+    editJson(dir, 'hooks/hooks.json', (data) => (data.hooks.PreToolUse[0].hooks[0].command = 'node "${CLAUDE_PLUGIN_ROOT}/hooks/linked.mjs"'));
+    assertError(validate(dir), /does not exist as a file under hooks\//);
   });
 
   it('rejects a hook script that is a directory or leaves hooks/', () => {

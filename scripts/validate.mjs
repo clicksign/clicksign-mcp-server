@@ -4,7 +4,7 @@
 //   default    placeholders are warnings, so a draft package still validates
 //   --release  placeholders are errors, so nothing unfinished gets submitted
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
@@ -342,6 +342,10 @@ export function validate(root, { release = false } = {}) {
       error(where, '"hooks" must be an object keyed by event name');
       return;
     }
+    const guarded = config.hooks.PreToolUse;
+    if (!Array.isArray(guarded) || !guarded.some((group) => isObject(group) && Array.isArray(group.hooks) && group.hooks.length > 0)) {
+      error(where, 'must register at least one hook in "PreToolUse", the event that runs before the tool');
+    }
     for (const [event, groups] of Object.entries(config.hooks)) {
       if (!Array.isArray(groups)) {
         error(where, `hooks.${event} must be an array`);
@@ -364,7 +368,9 @@ export function validate(root, { release = false } = {}) {
           }
           const path = join(root, 'hooks', script);
           const inside = !relative(join(root, 'hooks'), path).startsWith('..');
-          const isFile = inside && existsSync(path) && statSync(path).isFile();
+          // statSync follows links, so compare real paths: a link to a script outside hooks/ is not inside.
+          const insideReal = inside && existsSync(path) && !relative(realpathSync(join(root, 'hooks')), realpathSync(path)).startsWith('..');
+          const isFile = insideReal && statSync(path).isFile();
           if (!isFile) error(where, `script hooks/${script} does not exist as a file under hooks/`);
         }
       }

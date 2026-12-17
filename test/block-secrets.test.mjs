@@ -164,6 +164,30 @@ describe('block-secrets hook, shell commands', () => {
     }
   });
 
+  it('reads git grep, "--", comments and "<>" as the shell does', () => {
+    for (const command of ['git grep token .env', 'git grep -e token -- .env', 'git -C app grep token .env', 'cat -- .env', 'cat <> .env', 'grep --color TOKEN .env', 'od -w .env', 'echo ok\ncat .env # nota']) {
+      assert.ok(secret(command), command);
+    }
+    for (const command of ["git grep token -- ':!.env'", 'echo ok # ; cat .env', 'echo a#b; ls', 'git log -- .env.example', 'bash --version\ncat <<EOF\nuse .env\nEOF']) {
+      assert.equal(secret(command), undefined, command);
+    }
+  });
+
+  it('follows a link to a secret file in a shell command', (context) => {
+    const dir = mkdtempSync(join(tmpdir(), 'clicksign-hook-'));
+    after(() => rmSync(dir, { recursive: true, force: true }));
+    writeFileSync(join(dir, '.env'), 'TESTE=valor-ficticio\n');
+    try {
+      symlinkSync(join(dir, '.env'), join(dir, 'config.txt'));
+    } catch {
+      context.skip('this system does not allow creating links');
+      return;
+    }
+    assert.equal(findSecret('Bash', { command: 'cat config.txt' }, dir), 'config.txt');
+    assert.equal(findSecret('Bash', { command: 'cat < config.txt' }, dir), 'config.txt');
+    assert.equal(findSecret('Bash', { command: 'cat notes.txt' }, dir), undefined);
+  });
+
   it('tells a here-document and a here-string from a file read', () => {
     for (const command of [
       'cat <<EOF\nhello\nEOF\ncat .env',
@@ -208,6 +232,22 @@ describe('block-secrets hook, shell commands', () => {
     ]) {
       assert.equal(secret(command), undefined, command);
     }
+  });
+});
+
+describe('block-secrets hook, entry point', () => {
+  it('runs when the plugin directory is reached through a link', (context) => {
+    const dir = mkdtempSync(join(tmpdir(), 'clicksign-hook-'));
+    after(() => rmSync(dir, { recursive: true, force: true }));
+    const link = join(dir, 'linked-hooks');
+    try {
+      symlinkSync(dirname(HOOK), link, 'junction');
+    } catch {
+      context.skip('this system does not allow creating links');
+      return;
+    }
+    const result = spawnSync(process.execPath, [join(link, 'block-secrets.mjs')], { input: call('Read', { file_path: '/repo/.env' }), encoding: 'utf8' });
+    assert.match(result.stdout, /"permissionDecision":"deny"/);
   });
 });
 
@@ -292,6 +332,13 @@ describe('block-secrets hook, search over a directory', () => {
     assert.equal(search(dir, { type: 'ts' }), undefined);
     assert.equal(search(dir, { type: 'json' }), 'credentials.json');
     assert.equal(search(dir, { type: 'somethingnew' }), '.env', 'an unknown type cannot be ruled out');
+  });
+
+  it('allows a search aimed at one ordinary file, and denies a glob with too many groups', () => {
+    const dir = project();
+    assert.equal(search(dir, { path: join(dir, 'src', 'client.ts') }), undefined);
+    assert.equal(search(dir, { path: join(dir, '.env.example') }), undefined);
+    assert.match(search(dir, { glob: '{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}' }), /too complex/);
   });
 
   it('allows the search when the directory has no secret file, only the example', () => {

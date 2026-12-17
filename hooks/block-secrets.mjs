@@ -10,9 +10,9 @@
 // JSON on stdout. Nothing is printed to allow the call.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const EXAMPLE_SUFFIXES = new Set(['example', 'sample', 'template', 'dist', 'defaults']);
 const KEY_EXTENSIONS = ['.pem', '.key', '.p12', '.pfx'];
@@ -62,7 +62,7 @@ const options = (value = '', pattern = '', opens = '', extra = {}) => {
 };
 const NO_OPTIONS = options();
 const GREP = options(
-  '-e -f -m -A -B -C -d -D --regexp --file --max-count --after-context --before-context --context --directories --devices --include --exclude --exclude-dir --exclude-from --label --binary-files --color --colour --group-separator',
+  '-e -f -m -A -B -C -d -D --regexp --file --max-count --after-context --before-context --context --directories --devices --include --exclude --exclude-dir --exclude-from --label --binary-files --group-separator',
   '-e -f --regexp --file',
   '-f --file --exclude-from',
 );
@@ -84,7 +84,7 @@ const READER_OPTIONS = {
   cut: options('-d -f -c -b --delimiter --fields --characters --bytes'),
   uniq: options('-f -s -w --skip-fields --skip-chars --check-chars'),
   nl: options('-b -d -f -h -i -l -n -s -v -w'),
-  od: options('-A -j -N -t -w -S'),
+  od: options('-A -j -N -t -S'),
   xxd: options('-l -s -c -g -o'),
   strings: options('-n -t -e'),
   base64: options('-w --wrap'),
@@ -112,6 +112,8 @@ export function isSecretPath(path) {
 // A shell word counts as secret by its value (backslashes read as escapes, as a POSIX shell does)
 // or by its raw text (backslashes kept, as in a Windows path).
 const isSecretWord = (value, raw) => isSecretPath(value) || (raw !== undefined && isSecretPath(raw));
+// ...and, for an operand a command opens, also by the file a link points to.
+const isSecretOperand = (value, raw, cwd) => isSecretWord(value, raw) || Boolean(secretFile(value, cwd));
 
 // The secret file named by a path, or one it is a link to. Undefined when it is neither.
 function secretFile(path, cwd) {
@@ -126,10 +128,14 @@ function secretFile(path, cwd) {
 }
 
 // "*.{ts,pem}" -> ["*.ts", "*.pem"]
-function expandBraces(glob) {
+const GLOB_TOO_COMPLEX = 'glob too complex to analyze';
+function expandBraces(glob, budget = { count: 0 }) {
   const match = /^(.*?)\{([^{}]*)\}(.*)$/.exec(glob);
-  if (!match) return [glob];
-  return match[2].split(',').flatMap((option) => expandBraces(match[1] + option + match[3]));
+  if (!match) {
+    if (++budget.count > 1000) throw new Error(GLOB_TOO_COMPLEX);
+    return [glob];
+  }
+  return match[2].split(',').flatMap((option) => expandBraces(match[1] + option + match[3], budget));
 }
 
 // Glob syntax of the Grep tool (ripgrep): *, **, ?, [abc], [!abc], case-sensitive.
@@ -279,6 +285,7 @@ function secretCandidates(root, includeGiven) {
 function secretReachedBySearch(input, cwd) {
   try {
     const root = resolve(cwd ?? process.cwd(), typeof input.path === 'string' ? input.path : '.');
+    if (!statSync(root).isDirectory()) return undefined; // one file: its name was already checked
     const { include, exclude } = parseGlob(input.glob);
     const excluded = (path) => exclude.some((glob) => globMatches(glob, path));
     const included = (path) => include.some((glob) => globMatches(glob, path));
@@ -292,7 +299,9 @@ function secretReachedBySearch(input, cwd) {
     // The list is incomplete: allow the search only when its glob provably leaves every secret file out.
     if (!complete && PROBE_PATHS.some((path) => reaches(path, false))) return '(directory too large to scan)';
     return undefined;
-  } catch {
+  } catch (error) {
+    // A glob with too many brace groups is not analyzed, and not let through either.
+    if (error instanceof Error && error.message === GLOB_TOO_COMPLEX) return `(${GLOB_TOO_COMPLEX})`;
     return undefined; // fail open
   }
 }
@@ -314,7 +323,12 @@ function tokenize(command) {
   const flush = () => {
     if (word === null) return;
     if (heredoc) {
-      pending.push({ delimiter: word, dash: heredoc.dash });
+      // The body is a script only when the command it feeds is a shell that is not given one with -c.
+      let from = tokens.length;
+      while (from > 0 && tokens[from - 1].type !== 'op') from -= 1;
+      const line = tokens.slice(from);
+      const shell = line.some((item) => SHELLS.has(nameOf(item))) && !line.some((item) => /^-c$/i.test(item.value));
+      pending.push({ delimiter: word, dash: heredoc.dash, shell });
       heredoc = null;
     }
     tokens.push({ type: 'word', value: word, raw, redirect });
@@ -348,7 +362,10 @@ function tokenize(command) {
       else if (next !== '\n') add(next, `\\${next}`); // a backslash-newline joins lines
       continue;
     }
-    if (char === "'" || char === '"') {
+    if (char === '#' && word === null) {
+      // A comment runs to the end of the line; a "#" inside a word is just a character.
+      while (i + 1 < command.length && command[i + 1] !== '\n') i += 1;
+    } else if (char === "'" || char === '"') {
       quote = char;
       word ??= '';
     } else if (char === ' ' || char === '\t' || char === '\r') {
@@ -356,7 +373,7 @@ function tokenize(command) {
     } else if (char === '\n') {
       flush();
       tokens.push({ type: 'op' });
-      for (const { delimiter, dash } of pending) {
+      for (const { delimiter, dash, shell } of pending) {
         // The body runs to the line that holds only the delimiter.
         const lines = [];
         let start = i + 1;
@@ -369,7 +386,7 @@ function tokenize(command) {
           if (line === delimiter || end >= command.length) break;
           lines.push(line);
         }
-        tokens.bodies.push(lines.join('\n'));
+        if (shell) tokens.bodies.push(lines.join('\n'));
         i = start - 1;
       }
       pending.length = 0;
@@ -393,6 +410,11 @@ function tokenize(command) {
     } else if (char === '>' || char === '<') {
       if (word !== null && /^\d+$/.test(word)) word = null; // "2>" is a redirect, not an argument
       flush();
+      if (char === '<' && next === '>') {
+        redirect = 'in'; // "<>" opens the file for reading and writing
+        i += 1;
+        continue;
+      }
       let count = 1;
       while (command[i + 1] === char) {
         i += 1;
@@ -455,7 +477,7 @@ function splitOption(spec, arg) {
 }
 
 // The secret file the simple command `words` (already split from the pipeline) would read.
-function secretInSimpleCommand(words, depth) {
+function secretInSimpleCommand(words, depth, cwd) {
   let index = 0;
   while (index < words.length) {
     const word = words[index].value;
@@ -466,27 +488,44 @@ function secretInSimpleCommand(words, depth) {
     } else break;
   }
   if (index >= words.length) return undefined;
-  const name = nameOf(words[index]);
-  const args = words.slice(index + 1).map((item) => item.value);
-  const raws = words.slice(index + 1).map((item) => item.raw);
+  let name = nameOf(words[index]);
+  let rest = words.slice(index + 1);
+  // "git grep" is grep over the repository; its pathspecs may exclude files (":!.env").
+  let gitGrep = false;
+  if (name === 'git') {
+    let k = 0;
+    while (k < rest.length && rest[k].value.startsWith('-')) k += /^(-C|-c|--git-dir|--work-tree|--namespace)$/.test(rest[k].value) ? 2 : 1; // git's own options
+    gitGrep = rest[k]?.value === 'grep';
+    if (gitGrep) {
+      name = 'grep';
+      rest = rest.slice(k + 1);
+    }
+  }
+  const args = rest.map((item) => item.value);
+  const raws = rest.map((item) => item.raw);
 
   if (SHELLS.has(name) && depth < 3) {
     const flag = args.findIndex((arg) => /^(-c|-command|\/c)$/i.test(arg));
     if (flag !== -1 && args[flag + 1] !== undefined) {
-      return secretInCommand(name === 'cmd' ? args.slice(flag + 1).join(' ') : args[flag + 1], depth + 1);
+      return secretInCommand(name === 'cmd' ? args.slice(flag + 1).join(' ') : args[flag + 1], depth + 1, cwd);
     }
   }
   if (!READERS.has(name)) return undefined;
 
   const spec = READER_OPTIONS[name] ?? NO_OPTIONS;
   let patternPending = PATTERN_FIRST.has(name);
+  let optionsEnded = false;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
-    if (/^:(!|\^|\(exclude\))/.test(arg)) continue; // a git pathspec that leaves files out
-    const parsed = splitOption(spec, arg);
+    if (!optionsEnded && arg === '--') {
+      optionsEnded = true;
+      continue;
+    }
+    if (gitGrep && /^:(!|\^|\(exclude\))/.test(arg)) continue; // a pathspec that leaves files out
+    const parsed = optionsEnded ? undefined : splitOption(spec, arg);
     if (!parsed) {
       if (patternPending) patternPending = false;
-      else if (isSecretWord(arg, raws[i])) return arg;
+      else if (isSecretOperand(arg, raws[i], cwd)) return arg;
       continue;
     }
     for (const option of parsed) {
@@ -501,13 +540,13 @@ function secretInSimpleCommand(words, depth) {
       if (spec.pattern.has(option.name)) patternPending = false;
       if (value === undefined) continue;
       // The value of an option that opens a file is read. So is "--something=.env", which no table lists.
-      if ((spec.opens.has(option.name) || !takesValue) && isSecretWord(value, rawValue)) return value;
+      if ((spec.opens.has(option.name) || !takesValue) && isSecretOperand(value, rawValue, cwd)) return value;
     }
   }
   return undefined;
 }
 
-function secretInCommand(command, depth = 0) {
+function secretInCommand(command, depth = 0, cwd) {
   const tokens = tokenize(command);
   const segments = [[]];
   for (const token of tokens) {
@@ -516,15 +555,15 @@ function secretInCommand(command, depth = 0) {
   }
   for (const words of segments) {
     // Anything redirected from a secret file is read, whatever the command is.
-    const input = words.find((item) => item.redirect === 'in' && isSecretWord(item.value, item.raw));
+    const input = words.find((item) => item.redirect === 'in' && isSecretOperand(item.value, item.raw, cwd));
     if (input) return input.value;
-    const found = secretInSimpleCommand(words.filter((item) => item.redirect === null), depth);
+    const found = secretInSimpleCommand(words.filter((item) => item.redirect === null), depth, cwd);
     if (found) return found;
   }
-  // A shell fed a here-document runs its body.
-  if (depth < 3 && tokens.bodies.length > 0 && tokens.some((token) => token.type === 'word' && SHELLS.has(nameOf(token)))) {
+  // A shell fed a here-document runs its body (the tokenizer keeps only those bodies).
+  if (depth < 3) {
     for (const body of tokens.bodies) {
-      const found = secretInCommand(body, depth + 1);
+      const found = secretInCommand(body, depth + 1, cwd);
       if (found) return found;
     }
   }
@@ -540,7 +579,7 @@ export function findSecret(toolName, input, cwd) {
     case 'Grep':
       return secretFile(args.path, cwd) ?? secretReachedBySearch(args, cwd);
     case 'Bash':
-      return typeof args.command === 'string' ? secretInCommand(args.command) : undefined;
+      return typeof args.command === 'string' ? secretInCommand(args.command, 0, cwd) : undefined;
     default:
       return undefined;
   }
@@ -580,4 +619,15 @@ function main() {
   });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+// Node resolves links in import.meta.url but not in argv[1], so compare the real paths too.
+function isEntryPoint() {
+  if (!process.argv[1]) return false;
+  if (import.meta.url === pathToFileURL(process.argv[1]).href) return true;
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isEntryPoint()) main();
