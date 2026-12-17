@@ -108,6 +108,8 @@ The [MCP Inspector](https://github.com/modelcontextprotocol/inspector) runs the 
 
 ### Keeping skills current
 
+Every pull request that changes a skill, a rule, a hook or a script also updates `CHANGELOG.md`, under `Added` or `Changed` in the unreleased version, in the same pull request.
+
 These commands read the public documentation at `developers.clicksign.com`, not the MCP server.
 
 ```sh
