@@ -25,6 +25,8 @@ Claude Code and Cursor manifests are included (`.claude-plugin/`, `.cursor-plugi
 /plugin install clicksign --marketplace clicksign/clicksign-mcp-server
 ```
 
+The Claude Code plugin also installs a hook (`hooks/`) that blocks reading `.env` and key files. It runs with `node`, so `node` has to be on the `PATH`; without it the command cannot start and the block is not active. The hook belongs to the plugin, not to a skill: it applies to every project where the plugin is enabled, not only while a Clicksign skill is running.
+
 ## Tools
 
 | Tool | What it does |
@@ -154,6 +156,8 @@ O login é feito com a sua conta Clicksign via OAuth 2.1, no navegador. Nenhuma 
 - **Codex:** [docs/setup-codex.md](docs/setup-codex.md)
 
 Os guias estão em inglês e têm um resumo em português no fim.
+
+O plugin do Claude Code instala também um hook (`hooks/`) que bloqueia a leitura de `.env` e arquivos de chave. Ele roda com `node`, que precisa estar no `PATH`; sem isso o comando não inicia e o bloqueio não funciona. O hook é do plugin, não de uma skill: vale em todo projeto com o plugin ativo, não só quando uma skill da Clicksign está em uso.
 
 ### O que o conector faz
 

@@ -335,12 +335,34 @@ export function validate(root, { release = false } = {}) {
       if (file.startsWith('hooks/')) error(file, 'must not be in the ZIP: OpenAI rejects hooks, which are for Claude Code only');
     }
     const config = readJson('hooks/hooks.json');
-    for (const groups of Object.values(config?.hooks ?? {})) {
+    if (config === undefined) return;
+    const where = 'hooks/hooks.json';
+    const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+    if (!isObject(config) || !isObject(config.hooks)) {
+      error(where, '"hooks" must be an object keyed by event name');
+      return;
+    }
+    for (const [event, groups] of Object.entries(config.hooks)) {
+      if (!Array.isArray(groups)) {
+        error(where, `hooks.${event} must be an array`);
+        continue;
+      }
       for (const group of groups) {
-        for (const hook of group.hooks ?? []) {
-          const script = /\$\{CLAUDE_PLUGIN_ROOT\}\/(hooks\/[^"\s]+)/.exec(hook.command ?? '')?.[1];
-          if (!script) error('hooks/hooks.json', `hook command must run a script under hooks/ through ${'$'}{CLAUDE_PLUGIN_ROOT}: ${hook.command}`);
-          else if (!existsSync(join(root, script))) error('hooks/hooks.json', `script ${script} does not exist`);
+        if (!isObject(group) || !Array.isArray(group.hooks)) {
+          error(where, `each group in hooks.${event} needs a "hooks" array`);
+          continue;
+        }
+        for (const hook of group.hooks) {
+          const command = typeof hook?.command === 'string' ? hook.command : '';
+          const script = /^node "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/([A-Za-z0-9_.-]+)"$/.exec(command)?.[1];
+          if (hook?.type !== 'command' || !script) {
+            error(where, 'each hook must be {"type": "command"} running exactly: node "${CLAUDE_PLUGIN_ROOT}/hooks/<script>"');
+            continue;
+          }
+          const path = join(root, 'hooks', script);
+          const inside = !relative(join(root, 'hooks'), path).startsWith('..');
+          const isFile = inside && existsSync(path) && statSync(path).isFile();
+          if (!isFile) error(where, `script hooks/${script} does not exist as a file under hooks/`);
         }
       }
     }

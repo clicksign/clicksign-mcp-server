@@ -15,10 +15,11 @@ function run(stdin) {
 }
 
 const call = (tool_name, tool_input) => JSON.stringify({ hook_event_name: 'PreToolUse', tool_name, tool_input });
+const hasGit = spawnSync('git', ['--version']).status === 0;
 
 describe('block-secrets hook', () => {
   it('recognizes secret files and lets example files through', () => {
-    for (const path of ['.env', '.env.local', '.env.production', 'app/.env', 'C:\\app\\.env', 'cert.pem', 'private.key', 'id_rsa', 'credentials.json']) {
+    for (const path of ['.env', '.env.local', '.env.production', '.ENV', 'app/.env', 'C:\\app\\.env', 'cert.pem', 'private.key', 'id_rsa', 'credentials.json']) {
       assert.equal(isSecretPath(path), true, path);
     }
     for (const path of ['.env.example', '.env.sample', 'config/.env.template', 'src/env.ts', 'id_rsa.pub', 'README.md', '']) {
@@ -40,38 +41,8 @@ describe('block-secrets hook', () => {
     assert.equal(run(call('Read', { file_path: '/repo/src/client.ts' })).stdout, '');
   });
 
-  it('denies a Grep aimed at a secret file or selecting one by glob', () => {
+  it('denies a Grep aimed at a secret file', () => {
     assert.ok(findSecret('Grep', { pattern: 'token', path: '/repo/.env.local' }));
-    assert.ok(findSecret('Grep', { pattern: 'token', glob: '.env*' }));
-    assert.ok(findSecret('Grep', { pattern: 'token', glob: '*.{ts,pem}' }));
-  });
-
-  it('allows a Grep over the code, and a glob that excludes secrets', () => {
-    assert.equal(findSecret('Grep', { pattern: 'token', path: '/repo/src' }), undefined);
-    assert.equal(findSecret('Grep', { pattern: 'token', glob: '*.ts' }), undefined);
-    assert.equal(findSecret('Grep', { pattern: 'token', glob: '!.env*' }), undefined);
-  });
-
-  it('denies shell readers on a secret file', () => {
-    for (const command of ['cat .env', 'head -n 5 config/.env.production', 'grep TOKEN .env.local', 'Get-Content .env', 'cat < .env', 'source .env && echo ok', 'tail -f server.key']) {
-      assert.ok(findSecret('Bash', { command }), command);
-    }
-  });
-
-  it('allows shell commands that do not read a secret, including searches that exclude it', () => {
-    for (const command of [
-      'ls -la',
-      'cat .env.example',
-      'echo ".env" >> .gitignore',
-      'git check-ignore .env',
-      'grep -r token . --exclude=.env',
-      'grep -r token . --exclude .env.local',
-      "rg token --glob '!.env*'",
-      "git grep token -- ':!.env'",
-      'npm test',
-    ]) {
-      assert.equal(findSecret('Bash', { command }), undefined, command);
-    }
   });
 
   it('ignores other tools and fails open on input it cannot parse', () => {
@@ -79,6 +50,61 @@ describe('block-secrets hook', () => {
     assert.equal(run('not json').stdout, '');
     assert.equal(run('').stdout, '');
     assert.equal(run('not json').status, 0);
+  });
+});
+
+describe('block-secrets hook, shell commands', () => {
+  const secret = (command) => findSecret('Bash', { command });
+
+  it('denies readers on a secret file', () => {
+    for (const command of [
+      'cat .env',
+      'head -n 5 config/.env.production',
+      'grep TOKEN .env.local',
+      'Get-Content .env',
+      'cat < .env',
+      'source .env && echo ok',
+      '. .env',
+      'tail -f server.key',
+      'type C:\\app\\.env',
+      '/bin/cat .env',
+      'C:\\tools\\cat.exe .env',
+      'sudo cat .env',
+      'FOO=1 cat .env',
+      'bash -c "cat .env"',
+      'cmd /c type .env',
+      'echo start; cat .env',
+      'ls | grep x && cat .env',
+      'grep -r token . --exclude-from=.env',
+      'grep -r token . --exclude-from .env',
+      'while read line; do echo $line; done < .env',
+    ]) {
+      assert.ok(secret(command), command);
+    }
+  });
+
+  it('allows commands that do not read a secret', () => {
+    for (const command of [
+      'ls -la',
+      'cat .env.example',
+      'echo ".env" >> .gitignore',
+      'git check-ignore .env',
+      'npm test',
+      'cp .env.example .env',
+      'cat .env.example > .env',
+      'cat .env.example >> .env.local',
+      'git commit -m "cat .env"',
+      'echo "grep .env"',
+      'grep -r ".env" src',
+      'rg token src',
+      'grep -r token . --exclude=.env',
+      'grep -r token . --exclude .env.local',
+      'grep -r token . --exclude-dir=.secrets',
+      "rg token --glob '!.env*'",
+      "git grep token -- ':!.env'",
+    ]) {
+      assert.equal(secret(command), undefined, command);
+    }
   });
 });
 
@@ -98,6 +124,12 @@ describe('block-secrets hook, search over a directory', () => {
     return dir;
   }
 
+  const gitProject = (extra = () => {}) =>
+    project((dir) => {
+      extra(dir);
+      spawnSync('git', ['init', '-q'], { cwd: dir });
+    });
+
   const search = (dir, input = {}) => findSecret('Grep', { pattern: 'TESTE', ...input }, dir);
 
   it('denies a search over a directory that holds an unignored secret file', () => {
@@ -105,6 +137,8 @@ describe('block-secrets hook, search over a directory', () => {
     assert.equal(search(dir), '.env');
     assert.equal(search(dir, { path: dir }), '.env');
     assert.equal(search(dir, { glob: '*' }), '.env');
+    assert.equal(search(dir, { glob: '.env*' }), '.env');
+    assert.equal(search(dir, { glob: '*.{ts,env}' }), '.env');
     assert.equal(search(dir, { output_mode: 'content' }), '.env');
   });
 
@@ -123,12 +157,31 @@ describe('block-secrets hook, search over a directory', () => {
     assert.equal(search(dir, { glob: '!.env' }), undefined);
   });
 
-  it('allows a search whose glob or type cannot reach the secret file', () => {
+  it('matches globs the way Grep does: case-sensitive, with character classes', () => {
+    const dir = project();
+    assert.equal(search(dir, { glob: '!.ENV' }), '.env');
+    assert.equal(search(dir, { glob: '![.]env' }), undefined);
+    const upper = project((root) => {
+      rmSync(join(root, '.env'));
+      writeFileSync(join(root, '.ENV'), 'TESTE=valor-ficticio\n');
+    });
+    assert.equal(search(upper), '.ENV');
+    assert.equal(search(upper, { glob: EXCLUDE_GLOB }), undefined, 'the suggested glob covers .ENV too');
+  });
+
+  it('allows a search whose glob cannot reach the secret file', () => {
     const dir = project();
     assert.equal(search(dir, { glob: '*.ts' }), undefined);
     assert.equal(search(dir, { glob: 'src/**' }), undefined);
-    assert.equal(search(dir, { type: 'ts' }), undefined);
+    assert.equal(search(dir, { glob: '.env.example' }), undefined);
     assert.equal(search(dir, { path: join(dir, 'src') }), undefined);
+  });
+
+  it('applies the file type filter to the secret files, which a type can still select', () => {
+    const dir = project((root) => writeFileSync(join(root, 'credentials.json'), '{}'));
+    assert.equal(search(dir, { type: 'ts' }), undefined);
+    assert.equal(search(dir, { type: 'json' }), 'credentials.json');
+    assert.equal(search(dir, { type: 'somethingnew' }), '.env', 'an unknown type cannot be ruled out');
   });
 
   it('allows the search when the directory has no secret file, only the example', () => {
@@ -136,19 +189,42 @@ describe('block-secrets hook, search over a directory', () => {
     assert.equal(search(dir), undefined);
   });
 
-  it('allows the search when git ignores the secret file', (t) => {
-    const dir = project((root) => writeFileSync(join(root, '.gitignore'), '.env\n'));
-    if (spawnSync('git', ['init', '-q'], { cwd: dir }).status !== 0) return t.skip('git is not available');
-    assert.equal(search(dir), undefined);
-  });
-
-  it('ignores secret files behind node_modules and .git', () => {
+  it('walks node_modules in a directory that is not a git repository', () => {
     const dir = project((root) => {
       rmSync(join(root, '.env'));
       mkdirSync(join(root, 'node_modules', 'pkg'), { recursive: true });
       writeFileSync(join(root, 'node_modules', 'pkg', '.env'), 'X=1\n');
     });
-    assert.equal(search(dir), undefined);
+    assert.equal(search(dir), 'node_modules/pkg/.env');
+  });
+
+  describe('in a git repository', { skip: !hasGit && 'git is not available' }, () => {
+    it('allows the search when git ignores the secret file', () => {
+      const dir = gitProject((root) => writeFileSync(join(root, '.gitignore'), '.env\n'));
+      assert.equal(search(dir), undefined);
+    });
+
+    it('lets an explicit include glob reach an ignored secret file, as ripgrep does', () => {
+      const dir = gitProject((root) => writeFileSync(join(root, '.gitignore'), '.env\n'));
+      assert.equal(search(dir, { glob: '*' }), '.env');
+      assert.equal(search(dir, { glob: '.env*' }), '.env');
+      assert.equal(search(dir, { glob: '*.ts' }), undefined);
+    });
+
+    it('does not scan an ignored node_modules', () => {
+      const dir = gitProject((root) => {
+        rmSync(join(root, '.env'));
+        writeFileSync(join(root, '.gitignore'), 'node_modules/\n');
+        mkdirSync(join(root, 'node_modules', 'pkg'), { recursive: true });
+        writeFileSync(join(root, 'node_modules', 'pkg', '.env'), 'X=1\n');
+      });
+      assert.equal(search(dir), undefined);
+    });
+
+    it('still denies a tracked or untracked secret file that is not ignored', () => {
+      const dir = gitProject();
+      assert.equal(search(dir), '.env');
+    });
   });
 
   it('tells the agent how to repeat the search through the hook output', () => {
