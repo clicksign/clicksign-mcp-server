@@ -25,7 +25,7 @@ Content-Type: application/vnd.api+json
 Accept: application/vnd.api+json
 ```
 
-The token goes in the `Authorization` header with no `Bearer` prefix. Bodies and responses follow JSON:API: `{"data": {"type": "<plural>", "attributes": {...}, "relationships": {...}}}`, with `data.id` (a UUID) as the resource id. Errors are `{"errors": [{"code", "status", "title", "detail", "source": {"pointer": "/data/attributes/<field>"}}]}`. `503 service_unavailable` on a fresh account means the Envelope API is not yet enabled for it; the documented rule is accounts created from 01/07/2024, and anyone else needs to ask Clicksign support.
+The token goes in the `Authorization` header with no `Bearer` prefix. Bodies and responses follow JSON:API: `{"data": {"type": "<plural>", "attributes": {...}, "relationships": {...}}}`, with `data.id` (a UUID) as the resource id. Errors are `{"errors": [{"code", "status", "title", "detail", "source": {"pointer": "/data/attributes/<field>"}}]}`. `503 service_unavailable` means the Envelope API is not enabled for the account (access depends on the account being enabled); the fix is asking Clicksign support.
 
 Source: https://developers.clicksign.com/docs/mensagens-de-erro.md
 
@@ -48,7 +48,7 @@ Source: https://developers.clicksign.com/docs/guia-de-criacao-o-passo-a-passo-pa
 
 ## Activation rules
 
-Activation fails unless every signer has at least one authentication requirement and every document has at least one qualification requirement for each signer who signs it. The creation guide also checks that every document carries at least two requirements. Create both, for every document a signer signs: one qualification and at least one authentication for that signer on that document. A signer only signs the documents it has requirements on.
+Activation needs, for every signer and document pair that has a requirement, a qualification requirement (`action: agree`) and an authentication requirement (`action: provide_evidence`) on that same document; one authentication of the signer does not cover the signer's other documents. Create both, for every document a signer signs: one qualification and at least one authentication for that signer on that document. A signer only signs the documents it has requirements on.
 
 Source: https://developers.clicksign.com/docs/guia-de-criacao-o-passo-a-passo-padrao.md, https://developers.clicksign.com/reference/api-requisitos.md, https://developers.clicksign.com/docs/docs-requisitos.md
 
@@ -57,12 +57,12 @@ Source: https://developers.clicksign.com/docs/guia-de-criacao-o-passo-a-passo-pa
 | Action | Allowed while `running`? |
 |---|---|
 | Edit envelope settings (`deadline_at`, `locale`, `auto_close`, `remind_interval`, `block_after_refusal`, `default_message`) | Yes. `default_subject` only in `draft`. |
-| Add a document | Not documented; plan documents before activation. |
+| Add a document | Yes, for a document added by upload (document field rules). Its requirements go through `bulk_requirements`, like a signer added after activation. |
 | Delete envelope or document | No (`403`, only in `draft`). |
 | Add a signer | Yes; its requirements must go through `bulk_requirements`. |
 | Edit a signer | Never. |
-| Delete a signer | Only if it has not started signing. |
-| Remove a requirement | A direct delete works only in `draft`; `bulk_requirements` documents `op: remove` with no stated status rule, so confirm it in sandbox before relying on it while `running`. |
+| Delete a signer | Refused once any document of that signer was signed. |
+| Remove a requirement | A direct delete works only in `draft`. `bulk_requirements` with `op: remove` works in `draft` and in `running`; it is refused if the signer already signed that document, and every signer and document pair that remains must keep its qualification and authentication. |
 | Notify | Only while `running`, for the active `group`. |
 
 Source: https://developers.clicksign.com/reference/envelope-campos-e-regras-de-negocio.md, https://developers.clicksign.com/docs/signatarios.md, https://developers.clicksign.com/reference/api-excluir-envelope.md, https://developers.clicksign.com/reference/api-excluir-documento.md, https://developers.clicksign.com/reference/bulk-requirements.md, https://developers.clicksign.com/reference/api-excluir-signatario.md, https://developers.clicksign.com/docs/notificacoes.md
