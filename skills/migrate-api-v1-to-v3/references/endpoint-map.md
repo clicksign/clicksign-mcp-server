@@ -77,7 +77,7 @@ The 1.9 API also routes some calls under the other prefix (for example `PATCH` a
 | `locale` | Envelope `locale` (`pt-BR`, `en-US`, `es-MX`) | `pt-BR` | send it explicitly |
 | `remind_interval` | Envelope `remind_interval` (`1`, `2`, `3`, `7`, `14`, `null`) | disabled | **`3`** |
 | `block_after_refusal` | Envelope `block_after_refusal` | `true` | send it explicitly |
-| `sequence_enabled` | Signer `group`, sent at creation: it defines the signing order (`400` while `running`) | `false` | `1` |
+| `sequence_enabled` | Signer `group`, sent at creation: it defines the signing order (`400` while `running`). With `false`, send the same `group` for every signer, because 3.0 always enforces groups | `false` | `1` |
 | `metadata` (the 1.9 pages show it only in responses) | Document `metadata`, sent with the document in webhooks | `{}` | `{}` |
 | `name`, `preview` (**Undocumented 1.9**) | No documented 3.0 attribute; ask what the code relies on before dropping them | | |
 | (none) | Envelope `name` (required), `default_subject`, `default_message`, `deadline_partial_signature_action` (optional; send it only if the integration needs it, after testing it in sandbox on the account) | | |

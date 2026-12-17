@@ -19,7 +19,7 @@ Sources: https://developers.clicksign.com/docs/faq-migracao.md, https://develope
 | Signature | Evidence | Proof the signer produced to fulfil a requirement. |
 | Batch (`/api/v1/batches`) | One envelope with several documents and requirements for the same signer | No endpoint to group documents that were already sent. See `no-equivalent.md`. |
 | `request_signature_key` (notifications, Widget, sign through API) | Signer `id` | Notifications are sent per envelope or per signer id; the Widget is started with the signer id. |
-| `sequence_enabled` + list `group` | Signer `group` | Groups are always on: higher groups sign only after every earlier group. Send `group` at creation to set the order (default `1`); it answers `400` if sent while the envelope is `running`. A 1.9 flow with `sequence_enabled: true` maps each list `group` to the signer `group`. |
+| `sequence_enabled` + list `group` | Signer `group` | Groups are always on: higher groups sign only after every earlier group. Send `group` at creation to set the order (default `1`); it answers `400` if sent while the envelope is `running`. With `sequence_enabled: true`, map each list `group` to the signer `group`. With `sequence_enabled: false`, 1.9 ignored the list groups and signed in parallel, so send the same `group` (`1`) for every signer: carrying over the stored groups would turn a parallel flow into a sequential one. |
 | `POST /api/v1/sign` | Automatic signature (`auth: auto_signature`) | See `no-equivalent.md`. |
 | Custom JSON, `{"document": {...}}` roots | JSON:API, `{"data": {"type", "attributes", "relationships"}}` | Media type `application/vnd.api+json`. |
 
