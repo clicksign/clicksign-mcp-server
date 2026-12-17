@@ -84,7 +84,7 @@ Then apply the transport changes: `Authorization` header instead of `access_toke
 Watch these changes in behaviour, they cause most migration bugs:
 
 - activation fails unless each signer has a qualification and an authentication requirement on each document it signs;
-- the `remind_interval` default changed, and `block_after_refusal` and `locale` must be sent explicitly instead of relying on a 3.0 default, while a signer's `group` must not be sent (the server assigns it);
+- the `remind_interval` default changed, and `block_after_refusal` and `locale` must be sent explicitly instead of relying on a 3.0 default, and a signer's `group` is sent at creation when the signing order matters (default `1`);
 - signers cannot be edited, and requirements can be created through `/requirements` only in `draft`;
 - notifications work only while `running`, for the active group, 1 per minute per endpoint;
 - the Widget starts with the signer id, not `request_signature_key`.

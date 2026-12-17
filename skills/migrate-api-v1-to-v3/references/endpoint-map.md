@@ -77,7 +77,7 @@ The 1.9 API also routes some calls under the other prefix (for example `PATCH` a
 | `locale` | Envelope `locale` (`pt-BR`, `en-US`, `es-MX`) | `pt-BR` | send it explicitly |
 | `remind_interval` | Envelope `remind_interval` (`1`, `2`, `3`, `7`, `14`, `null`) | disabled | **`3`** |
 | `block_after_refusal` | Envelope `block_after_refusal` | `true` | send it explicitly |
-| `sequence_enabled` | Signer `group`, which is assigned by the server: do not send it (ignored at creation, `400` while `running`). How to request a later group is not documented, see `concepts.md` | `false` | assigned by the server |
+| `sequence_enabled` | Signer `group`, sent at creation: it defines the signing order (`400` while `running`) | `false` | `1` |
 | `metadata` (the 1.9 pages show it only in responses) | Document `metadata`, sent with the document in webhooks | `{}` | `{}` |
 | `name`, `preview` (**Undocumented 1.9**) | No documented 3.0 attribute; ask what the code relies on before dropping them | | |
 | (none) | Envelope `name` (required), `default_subject`, `default_message`, `deadline_partial_signature_action` (optional; send it only if the integration needs it, after testing it in sandbox on the account) | | |
@@ -94,7 +94,7 @@ Sources: https://developers.clicksign.com/reference/envelope-campos-e-regras-de-
 | `location_required_enabled` | Same attribute on the signer |
 | `communicate_by` (`email`, `whatsapp`; the 1.9 API also accepts `none` and `sms`, which the 1.9 pages do not list) | `communicate_events.signature_request` (`email`, `whatsapp`, `sms`, `none`) and `communicate_events.document_signed` (`email`, `whatsapp`, `none`; `none` only on accounts where Clicksign enabled it, otherwise the API refuses the call; `sms` is not documented there: ask) |
 | `delivery` | `communicate_events.document_signed`. `delivery: none`, which the 1.9 pages do not list, maps to `document_signed: none`, available only on accounts where Clicksign enabled it: confirm the account before relying on it |
-| List `group` | Signer `group`, now per envelope instead of per document and assigned by the server (do not send it) |
+| List `group` | Signer `group`, now per envelope instead of per document and sent when the signer is created |
 | List `refusable` | Signer `refusable` |
 | List `sign_as` | Qualification requirement `role` |
 | `auths` and `*_enabled` | Authentication requirements, table below |

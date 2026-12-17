@@ -44,7 +44,7 @@ POST {{BASE_URL}}/api/v3/envelopes/{{envelope_id}}/signers
 {"data": {"type": "signers", "attributes": {"name": "Fulano de Tal", "email": "fulano@example.com", "documentation": "{{SIGNER_CPF}}", "birthday": "1990-01-01", "has_documentation": true, "refusable": true, "communicate_events": {"signature_request": "email", "signature_reminder": "email", "document_signed": "email"}}}}
 ```
 
-Keep `data.id` as `signer_id`. Never send `group`: the server assigns it on its own, ignores the value sent at creation, and answers `400` if `group` is sent while the envelope is `running` (for example, through `bulk_requirements` when adding a signer after activation). See [decisions.md](decisions.md) and [limits.md](limits.md).
+Keep `data.id` as `signer_id`. Send `group` at creation when the signing order matters (leave it out for a single group: the default is `1`). It answers `400` if `group` is sent while the envelope is `running` (for example, through `bulk_requirements` when adding a signer after activation). See [decisions.md](decisions.md).
 
 Source: https://developers.clicksign.com/reference/api-criar-signatario.md, https://developers.clicksign.com/reference/signatario-campos-e-regras-de-negocio.md
 
