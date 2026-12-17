@@ -19,3 +19,8 @@ All notable changes to this package are documented here. The format follows [Kee
 - Weekly `docs-drift` workflow that compares the documentation pages cited by skills with `scripts/docs-sources.lock.json` and opens or updates a `docs-drift` issue when they change (`npm run check:docs-drift`, `npm run docs:lock`, `npm run docs:lock:add` to record only a new skill's first citations).
 - Skill frontmatter limits from the Agent Skills specification in `npm run validate` (`name` up to 64 characters, `description` up to 1024), and `privacyPolicyUrl` in the Claude plugin manifest.
 - Validation (`npm run validate`), packaging (`npm run package`), connection smoke test (`npm run smoke`) and MCP Inspector helpers (`npm run inspect`, `npm run inspect:cli`).
+
+### Changed
+
+- `start-clicksign-integration` and `migrate-api-v1-to-v3`: documentation drift review of December 2026 (#12, #16). `group` is sent when the signer is created and is stored as sent (default 1); `sequence_enabled: false` means the same `group` for every signer; events are read per document through `GET /api/v3/envelopes/{envelope_id}/documents/{document_id}/events`, because the envelope-wide route is not public; the documentation gaps that the portal has since closed were removed from `references/limits.md`.
+- `start-clickflow-integration`: lessons from a test run (#13) and a `repeater` can fill a table in the document template (#16).
