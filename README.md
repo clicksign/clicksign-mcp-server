@@ -68,6 +68,7 @@ mcp.json                           MCP server for ChatGPT and Codex (streamable 
 .agents/plugins/marketplace.json   Codex marketplace that installs the plugin from this repo
 .claude-plugin/, .mcp.json         Claude Code plugin and marketplace (not published)
 .cursor-plugin/                    Cursor plugin (not published)
+hooks/                             Claude Code hook that blocks reading .env and key files; not packaged for OpenAI
 skills/                            Agent Skills bundled with the plugin
 assets/                            Listing icons
 docs/                              Setup guides for ChatGPT and Codex

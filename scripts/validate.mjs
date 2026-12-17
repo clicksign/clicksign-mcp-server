@@ -327,10 +327,30 @@ export function validate(root, { release = false } = {}) {
     }
   }
 
+  // hooks/ is for Claude Code only. OpenAI rejects hooks, so nothing in it may reach the ZIP
+  // and the plugin.json submitted to OpenAI must not declare any.
+  function checkClaudeHooks() {
+    if (!existsSync(join(root, 'hooks'))) return;
+    for (const file of packageFiles(root)) {
+      if (file.startsWith('hooks/')) error(file, 'must not be in the ZIP: OpenAI rejects hooks, which are for Claude Code only');
+    }
+    const config = readJson('hooks/hooks.json');
+    for (const groups of Object.values(config?.hooks ?? {})) {
+      for (const group of groups) {
+        for (const hook of group.hooks ?? []) {
+          const script = /\$\{CLAUDE_PLUGIN_ROOT\}\/(hooks\/[^"\s]+)/.exec(hook.command ?? '')?.[1];
+          if (!script) error('hooks/hooks.json', `hook command must run a script under hooks/ through ${'$'}{CLAUDE_PLUGIN_ROOT}: ${hook.command}`);
+          else if (!existsSync(join(root, script))) error('hooks/hooks.json', `script ${script} does not exist`);
+        }
+      }
+    }
+  }
+
   function checkForbidden() {
-    for (const path of ['.app.json', 'hooks', 'hooks.json', '.codex-plugin']) {
+    for (const path of ['.app.json', 'hooks.json', '.codex-plugin']) {
       if (existsSync(join(root, path))) error(path, 'is not allowed: OpenAI rejects app references and hooks, and .codex-plugin/ is ignored when extensions.com.openai is set');
     }
+    checkClaudeHooks();
     if (plugin) {
       for (const key of ['apps', 'hooks']) if (key in plugin) error('plugin.json', `"${key}" is not allowed in a submitted plugin`);
       for (const key of ['test_credentials', 'reviewer_instructions']) {
