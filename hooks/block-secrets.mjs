@@ -10,7 +10,7 @@
 // JSON on stdout. Nothing is printed to allow the call.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -21,7 +21,10 @@ const KEY_NAMES = new Set(['id_rsa', 'id_dsa', 'id_ecdsa', 'id_ed25519', 'creden
 // The only directories a search never enters. Everything else is looked at, because Grep
 // can search it; what git ignores is handled through git itself.
 const VCS_DIRECTORIES = new Set(['.git', '.svn', '.hg', '.bzr', '.jj', '.sl']);
-const SCAN_MAX_ENTRIES = 20000;
+// The variable only exists so the tests can reach the limit without creating 20000 files.
+const SCAN_MAX_ENTRIES = Number(process.env.CLICKSIGN_HOOK_SCAN_LIMIT) || 20000;
+const GIT_TIMEOUT_MS = 10000;
+const GIT_MAX_BUFFER = 64 * 1024 * 1024;
 
 // "[eE][nN][vV]": the Grep tool matches globs case-sensitively, and isSecretPath does not.
 const anyCase = (text) => text.replace(/[a-z]/gi, (letter) => `[${letter.toLowerCase()}${letter.toUpperCase()}]`);
@@ -31,20 +34,69 @@ export const EXCLUDE_GLOB = `!{${['.env', '.env.*', '*.pem', '*.key', '*.p12', '
   .map(anyCase)
   .join(',')}}`;
 
-// Names a search that excludes secrets has to exclude, used when a directory is too big to scan.
-const PROBE_NAMES = ['.env', '.env.local', '.env.production', 'a.pem', 'a.key', 'a.p12', 'a.pfx', 'id_rsa', 'id_ed25519', 'credentials', 'credentials.json'];
+// When a directory is too big to scan, the search is allowed only if its glob provably leaves out
+// every one of these, at the top level and in a subdirectory, in either case.
+const PROBE_NAMES = [
+  '.env', '.env.local', '.env.production', '.ENV', '.Env.Local', 'a.pem', 'a.PEM', 'a.key', 'a.KEY', 'a.p12', 'a.pfx',
+  'id_rsa', 'id_dsa', 'id_ecdsa', 'id_ed25519', 'credentials', 'credentials.json', 'Credentials.JSON',
+];
+const PROBE_PATHS = [...PROBE_NAMES, ...PROBE_NAMES.map((name) => `sub/dir/${name}`)];
 
 // Programs that print or search the contents of the file they are given.
 const READERS = new Set([
   'cat', 'type', 'less', 'more', 'head', 'tail', 'bat', 'nl', 'tac', 'grep', 'egrep', 'fgrep', 'rg', 'ag', 'sed', 'awk', 'cut', 'sort', 'uniq',
   'strings', 'xxd', 'od', 'base64', 'source', '.', 'get-content', 'gc', 'select-string', 'sls', 'findstr',
 ]);
-// For these the first argument is the pattern, not a file (unless -e or -f gives it).
+// For these the first argument is the pattern, not a file (unless an option gives it).
 const PATTERN_FIRST = new Set(['grep', 'egrep', 'fgrep', 'rg', 'ag', 'sed', 'awk', 'findstr', 'select-string', 'sls']);
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish', 'pwsh', 'powershell', 'cmd']);
 const WRAPPERS = new Set(['sudo', 'env', 'command', 'time', 'nice', 'nohup', 'exec', 'builtin', 'xargs']);
-// Search options whose value names files to leave out, not files to read.
-const EXCLUDING_OPTIONS = new Set(['--exclude', '--exclude-dir', '--glob', '-g', '--iglob']);
+
+// What each reader's options mean. `value`: options that take a value, so the next word is not a
+// file. `pattern`: the ones that give the pattern, so no positional pattern follows. `opens`: the
+// ones whose value is a file the program reads. An option that is not listed takes no value:
+// `sort -g .env` reads .env.
+const options = (value = '', pattern = '', opens = '', extra = {}) => {
+  const set = (text) => new Set(text.split(' ').filter(Boolean));
+  return { value: set(value), pattern: set(pattern), opens: set(opens), ...extra };
+};
+const NO_OPTIONS = options();
+const GREP = options(
+  '-e -f -m -A -B -C -d -D --regexp --file --max-count --after-context --before-context --context --directories --devices --include --exclude --exclude-dir --exclude-from --label --binary-files --color --colour --group-separator',
+  '-e -f --regexp --file',
+  '-f --file --exclude-from',
+);
+const READER_OPTIONS = {
+  grep: GREP,
+  egrep: GREP,
+  fgrep: GREP,
+  rg: options(
+    '-e -f -g -m -A -B -C -t -T -j -M -r -E -d --regexp --file --glob --iglob --max-count --after-context --before-context --context --type --type-not --threads --replace --encoding --max-depth --max-filesize --sort --sortr --path-separator --ignore-file --pre --pre-glob --type-add --colors --context-separator --engine',
+    '-e -f --regexp --file',
+    '-f --file --ignore-file',
+  ),
+  ag: options('-A -B -C -G -g -m -p -W --ignore --ignore-dir --file-search-regex --depth --context --after --before --pager --path-to-ignore --max-count --workers', '', '-p --path-to-ignore'),
+  sed: options('-e -f -l --expression --file --line-length', '-e -f --expression --file', '-f --file'),
+  awk: options('-f -F -v --file --field-separator --assign', '-f --file', '-f --file'),
+  sort: options('-k -t -o -S -T --key --field-separator --output --buffer-size --temporary-directory --files0-from', '', '--files0-from'),
+  head: options('-n -c --lines --bytes'),
+  tail: options('-n -c -s --lines --bytes --sleep-interval'),
+  cut: options('-d -f -c -b --delimiter --fields --characters --bytes'),
+  uniq: options('-f -s -w --skip-fields --skip-chars --check-chars'),
+  nl: options('-b -d -f -h -i -l -n -s -v -w'),
+  od: options('-A -j -N -t -w -S'),
+  xxd: options('-l -s -c -g -o'),
+  strings: options('-n -t -e'),
+  base64: options('-w --wrap'),
+  less: options('-b -h -j -p -P -t -T -x -y -z'),
+  more: options('-n'),
+  bat: options('-l -r -H -m --language --line-range --highlight-line --map-syntax --theme --style --color'),
+  findstr: options('/c /g /f /d /a', '/c /g', '/g /f', { ci: true, slash: true }),
+  'select-string': options('-pattern -path -literalpath -include -exclude -encoding -context', '-pattern', '-path -literalpath', { ci: true }),
+  sls: options('-pattern -path -literalpath -include -exclude -encoding -context', '-pattern', '-path -literalpath', { ci: true }),
+  'get-content': options('-path -literalpath -totalcount -head -tail -first -last -readcount -delimiter -encoding -filter -include -exclude -stream', '', '-path -literalpath', { ci: true }),
+  gc: options('-path -literalpath -totalcount -head -tail -first -last -readcount -delimiter -encoding -filter -include -exclude -stream', '', '-path -literalpath', { ci: true }),
+};
 
 /** True when the path names a file that may hold secrets. */
 export function isSecretPath(path) {
@@ -55,6 +107,22 @@ export function isSecretPath(path) {
   }
   if (KEY_NAMES.has(name)) return true;
   return KEY_EXTENSIONS.some((extension) => name.endsWith(extension));
+}
+
+// A shell word counts as secret by its value (backslashes read as escapes, as a POSIX shell does)
+// or by its raw text (backslashes kept, as in a Windows path).
+const isSecretWord = (value, raw) => isSecretPath(value) || (raw !== undefined && isSecretPath(raw));
+
+// The secret file named by a path, or one it is a link to. Undefined when it is neither.
+function secretFile(path, cwd) {
+  if (typeof path !== 'string' || !path) return undefined;
+  if (isSecretPath(path)) return path;
+  try {
+    if (isSecretPath(realpathSync(resolve(cwd ?? process.cwd(), path)))) return path;
+  } catch {
+    // The path does not exist or cannot be resolved: the name check above is all there is.
+  }
+  return undefined;
 }
 
 // "*.{ts,pem}" -> ["*.ts", "*.pem"]
@@ -145,50 +213,72 @@ function typeAllows(type, relativePath) {
   return !globs || globs.some((glob) => globMatches(glob, relativePath));
 }
 
+// The files git lists, `undefined` when git cannot be used here (not a repository, not installed),
+// and `null` when it ran out of time or output: the listing is then incomplete.
 function gitFiles(root, args) {
-  const result = spawnSync('git', ['ls-files', ...args, '-z'], { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  const result = spawnSync('git', ['ls-files', ...args, '-z'], { cwd: root, encoding: 'utf8', timeout: GIT_TIMEOUT_MS, maxBuffer: GIT_MAX_BUFFER });
+  if (result.error) return result.error.code === 'ENOENT' ? undefined : null;
   return result.status === 0 ? result.stdout.split('\0').filter(Boolean) : undefined;
 }
 
-// Secret files under `root`, split into the ones a plain search reaches and the ones git ignores.
-function secretCandidates(root) {
-  const visible = gitFiles(root, ['-co', '--exclude-standard']);
-  if (visible) {
-    const ignored = gitFiles(root, ['-oi', '--exclude-standard', '--directory']) ?? [];
-    const secrets = (list, check) => list.filter((path) => !path.endsWith('/') && isSecretPath(path) && check(path));
-    return { visible: secrets(visible, (path) => existsSync(join(root, path))), ignored: secrets(ignored, () => true), complete: true };
+// Adds the secret files under `start` to `found`, within the shared entry budget.
+function walkForSecrets(root, start, budget, found) {
+  let list;
+  try {
+    list = readdirSync(start, { withFileTypes: true });
+  } catch {
+    return; // a failure in one directory does not stop the others
   }
-
-  // Not a git repository: walk it. A failure in one directory does not stop the others.
-  const found = [];
-  let entries = 0;
-  const walk = (dir) => {
-    let list;
-    try {
-      list = readdirSync(dir, { withFileTypes: true });
-    } catch {
+  for (const entry of list) {
+    if (++budget.entries > SCAN_MAX_ENTRIES) {
+      budget.exceeded = true;
       return;
     }
-    for (const entry of list) {
-      if (++entries > SCAN_MAX_ENTRIES) return;
-      const path = join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (!VCS_DIRECTORIES.has(entry.name)) walk(path);
-      } else if (isSecretPath(entry.name)) {
-        found.push(relative(root, path).replaceAll('\\', '/'));
-      }
+    const path = join(start, entry.name);
+    if (entry.isDirectory()) {
+      if (!VCS_DIRECTORIES.has(entry.name)) walkForSecrets(root, path, budget, found);
+    } else if (isSecretPath(entry.name)) {
+      found.push(relative(root, path).replaceAll('\\', '/'));
     }
-  };
-  walk(root);
-  return { visible: found, ignored: [], complete: entries <= SCAN_MAX_ENTRIES };
+    if (budget.exceeded) return;
+  }
+}
+
+// Secret files under `root`, split into the ones a plain search reaches and the ones git ignores.
+// The ignored ones only matter when the search has an include glob, which is what reaches them.
+function secretCandidates(root, includeGiven) {
+  const budget = { entries: 0, exceeded: false };
+  const visible = gitFiles(root, ['-co', '--exclude-standard']);
+  if (visible === null) return { visible: [], ignored: [], complete: false };
+
+  if (visible) {
+    const ignored = [];
+    let complete = true;
+    if (includeGiven) {
+      const listing = gitFiles(root, ['-oi', '--exclude-standard', '--directory']);
+      if (listing === null) complete = false;
+      for (const entry of listing ?? []) {
+        // --directory lists an ignored directory without its files: look inside it.
+        if (entry.endsWith('/')) walkForSecrets(root, join(root, entry), budget, ignored);
+        else if (isSecretPath(entry)) ignored.push(entry);
+      }
+      if (budget.exceeded) complete = false;
+    }
+    const secrets = visible.filter((path) => !path.endsWith('/') && isSecretPath(path) && existsSync(join(root, path)));
+    return { visible: secrets, ignored, complete };
+  }
+
+  // Not a git repository: walk it.
+  const found = [];
+  walkForSecrets(root, root, budget, found);
+  return { visible: found, ignored: [], complete: !budget.exceeded };
 }
 
 // A Grep over a directory reaches every file in it, including a secret file the tool call
 // never names. Returns the first one the search would read, or undefined.
 function secretReachedBySearch(input, cwd) {
   try {
-    const root = resolve(cwd ?? process.cwd(), input.path ?? '.');
-    const { visible, ignored, complete } = secretCandidates(root);
+    const root = resolve(cwd ?? process.cwd(), typeof input.path === 'string' ? input.path : '.');
     const { include, exclude } = parseGlob(input.glob);
     const excluded = (path) => exclude.some((glob) => globMatches(glob, path));
     const included = (path) => include.some((glob) => globMatches(glob, path));
@@ -196,33 +286,66 @@ function secretReachedBySearch(input, cwd) {
     const reaches = (path, isIgnored) =>
       !excluded(path) && (include.length === 0 || included(path)) && typeAllows(input.type, path) && (!isIgnored || included(path));
 
+    const { visible, ignored, complete } = secretCandidates(root, include.length > 0);
     const hit = [...visible.map((path) => [path, false]), ...ignored.map((path) => [path, true])].find(([path, isIgnored]) => reaches(path, isIgnored));
     if (hit) return hit[0];
-    if (!complete && PROBE_NAMES.some((name) => reaches(name, false))) return '(directory too large to scan)';
+    // The list is incomplete: allow the search only when its glob provably leaves every secret file out.
+    if (!complete && PROBE_PATHS.some((path) => reaches(path, false))) return '(directory too large to scan)';
     return undefined;
   } catch {
     return undefined; // fail open
   }
 }
 
-// Splits a shell command line into words and operators, honoring quotes. A backslash is not an
-// escape, so Windows paths stay intact. Redirect targets are marked: "out" is written, "in" is read.
+// Splits a shell command line into words and operators, honoring quotes and backslash escapes.
+// Each word keeps its raw text too (backslashes intact), so Windows paths can still be recognized.
+// Redirect targets are marked: "out" is written, "in" is read, "text" is data fed to the command
+// (here-string text, here-document delimiter). Here-document bodies are not commands; they are
+// returned in `tokens.bodies`, to be looked at only when a shell reads them.
 function tokenize(command) {
   const tokens = [];
+  tokens.bodies = [];
+  const pending = []; // here-document delimiters waiting for the end of the line
   let word = null;
+  let raw = '';
   let quote = null;
   let redirect = null;
+  let heredoc = null;
   const flush = () => {
     if (word === null) return;
-    tokens.push({ type: 'word', value: word, redirect });
+    if (heredoc) {
+      pending.push({ delimiter: word, dash: heredoc.dash });
+      heredoc = null;
+    }
+    tokens.push({ type: 'word', value: word, raw, redirect });
     word = null;
+    raw = '';
     redirect = null;
+  };
+  const add = (value, rawValue = value) => {
+    word = (word ?? '') + value;
+    raw += rawValue;
   };
   for (let i = 0; i < command.length; i++) {
     const char = command[i];
-    if (quote) {
-      if (char === quote) quote = null;
-      else word += char;
+    const next = command[i + 1];
+    if (quote === "'") {
+      if (char === "'") quote = null;
+      else add(char);
+      continue;
+    }
+    if (quote === '"') {
+      if (char === '"') quote = null;
+      else if (char === '\\' && next !== undefined && '\\$"`\n'.includes(next)) {
+        i += 1;
+        if (next !== '\n') add(next, `\\${next}`);
+      } else add(char);
+      continue;
+    }
+    if (char === '\\' && next !== undefined) {
+      i += 1;
+      if (next === '\r' && command[i + 1] === '\n') i += 1;
+      else if (next !== '\n') add(next, `\\${next}`); // a backslash-newline joins lines
       continue;
     }
     if (char === "'" || char === '"') {
@@ -230,30 +353,63 @@ function tokenize(command) {
       word ??= '';
     } else if (char === ' ' || char === '\t' || char === '\r') {
       flush();
-    } else if (char === '\n' || char === ';' || char === '(' || char === ')' || char === '`') {
+    } else if (char === '\n') {
       flush();
       tokens.push({ type: 'op' });
-    } else if (char === '$' && command[i + 1] === '(') {
+      for (const { delimiter, dash } of pending) {
+        // The body runs to the line that holds only the delimiter.
+        const lines = [];
+        let start = i + 1;
+        while (start <= command.length) {
+          let end = command.indexOf('\n', start);
+          if (end === -1) end = command.length;
+          let line = command.slice(start, end).replace(/\r$/, '');
+          if (dash) line = line.replace(/^\t+/, '');
+          start = end + 1;
+          if (line === delimiter || end >= command.length) break;
+          lines.push(line);
+        }
+        tokens.bodies.push(lines.join('\n'));
+        i = start - 1;
+      }
+      pending.length = 0;
+    } else if (char === ';' || char === '(' || char === ')' || char === '`') {
+      flush();
+      tokens.push({ type: 'op' });
+    } else if (char === '$' && next === '(') {
       flush();
       tokens.push({ type: 'op' });
       i += 1;
     } else if (char === '&' || char === '|') {
-      if (char === '&' && command[i + 1] === '>') {
+      if (char === '&' && next === '>') {
         flush();
         redirect = 'out';
         i += command[i + 2] === '>' ? 2 : 1;
       } else {
         flush();
         tokens.push({ type: 'op' });
-        if (command[i + 1] === char) i += 1;
+        if (next === char) i += 1;
       }
     } else if (char === '>' || char === '<') {
       if (word !== null && /^\d+$/.test(word)) word = null; // "2>" is a redirect, not an argument
       flush();
-      redirect = char === '>' ? 'out' : 'in';
-      while (command[i + 1] === char) i += 1; // ">>" and "<<"
+      let count = 1;
+      while (command[i + 1] === char) {
+        i += 1;
+        count += 1;
+      }
+      if (char === '>') redirect = 'out';
+      else if (count === 1) redirect = 'in';
+      else {
+        redirect = 'text'; // "<<<" here-string, "<<" here-document
+        if (count === 2) {
+          const dash = command[i + 1] === '-';
+          if (dash) i += 1;
+          heredoc = { dash };
+        }
+      }
     } else {
-      word = (word ?? '') + char;
+      add(char);
     }
   }
   flush();
@@ -264,20 +420,55 @@ function commandName(word) {
   return word.replaceAll('\\', '/').split('/').pop().toLowerCase().replace(/\.exe$/, '');
 }
 
+// The program a word names: by value, or by raw text for a Windows path such as C:\tools\cat.exe.
+function nameOf(item) {
+  const byValue = commandName(item.value);
+  if (READERS.has(byValue) || SHELLS.has(byValue) || WRAPPERS.has(byValue)) return byValue;
+  return commandName(item.raw);
+}
+
+// One argument of a reader, as options. `-ie` is two short options, `--glob=x` one with a value.
+// Returns undefined when the argument is not an option.
+function splitOption(spec, arg) {
+  if (spec.ci && (arg.startsWith('-') || (spec.slash && arg.startsWith('/')))) {
+    const colon = arg.indexOf(':');
+    const name = (colon === -1 ? arg : arg.slice(0, colon)).toLowerCase();
+    return [{ name, value: colon === -1 ? undefined : arg.slice(colon + 1) }];
+  }
+  if (arg.startsWith('--')) {
+    const equals = arg.indexOf('=');
+    return [{ name: equals === -1 ? arg : arg.slice(0, equals), value: equals === -1 ? undefined : arg.slice(equals + 1) }];
+  }
+  if (arg.startsWith('-') && arg.length > 1) {
+    const found = [];
+    for (let k = 1; k < arg.length; k++) {
+      const name = `-${arg[k]}`;
+      if (spec.value.has(name)) {
+        found.push({ name, value: arg.slice(k + 1) || undefined });
+        break;
+      }
+      found.push({ name });
+    }
+    return found;
+  }
+  return undefined;
+}
+
 // The secret file the simple command `words` (already split from the pipeline) would read.
 function secretInSimpleCommand(words, depth) {
   let index = 0;
   while (index < words.length) {
     const word = words[index].value;
     if (/^[A-Za-z_]\w*=/.test(word)) index += 1; // VAR=value before the command
-    else if (WRAPPERS.has(commandName(word))) {
+    else if (WRAPPERS.has(nameOf(words[index]))) {
       index += 1;
       while (index < words.length && words[index].value.startsWith('-')) index += 1; // the wrapper's own options
     } else break;
   }
   if (index >= words.length) return undefined;
-  const name = commandName(words[index].value);
+  const name = nameOf(words[index]);
   const args = words.slice(index + 1).map((item) => item.value);
+  const raws = words.slice(index + 1).map((item) => item.raw);
 
   if (SHELLS.has(name) && depth < 3) {
     const flag = args.findIndex((arg) => /^(-c|-command|\/c)$/i.test(arg));
@@ -287,24 +478,31 @@ function secretInSimpleCommand(words, depth) {
   }
   if (!READERS.has(name)) return undefined;
 
-  let patternPending = PATTERN_FIRST.has(name) && !args.some((arg) => /^(-e|-f|--regexp|--file)(=|$)/.test(arg));
+  const spec = READER_OPTIONS[name] ?? NO_OPTIONS;
+  let patternPending = PATTERN_FIRST.has(name);
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
-    if (EXCLUDING_OPTIONS.has(arg)) {
-      i += 1; // skip the glob it excludes
+    if (/^:(!|\^|\(exclude\))/.test(arg)) continue; // a git pathspec that leaves files out
+    const parsed = splitOption(spec, arg);
+    if (!parsed) {
+      if (patternPending) patternPending = false;
+      else if (isSecretWord(arg, raws[i])) return arg;
       continue;
     }
-    if (/^--(exclude|exclude-dir|glob|iglob)=/.test(arg) || /^:(!|\^|\(exclude\))/.test(arg)) continue;
-    if (arg.startsWith('-')) {
-      const value = arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : '';
-      if (value && isSecretPath(value)) return value; // for example --exclude-from=.env, which opens the file
-      continue;
+    for (const option of parsed) {
+      let { value } = option;
+      let rawValue = value;
+      const takesValue = spec.value.has(option.name);
+      if (takesValue && value === undefined) {
+        i += 1;
+        value = args[i];
+        rawValue = raws[i];
+      }
+      if (spec.pattern.has(option.name)) patternPending = false;
+      if (value === undefined) continue;
+      // The value of an option that opens a file is read. So is "--something=.env", which no table lists.
+      if ((spec.opens.has(option.name) || !takesValue) && isSecretWord(value, rawValue)) return value;
     }
-    if (patternPending) {
-      patternPending = false;
-      continue;
-    }
-    if (isSecretPath(arg)) return arg;
   }
   return undefined;
 }
@@ -318,24 +516,31 @@ function secretInCommand(command, depth = 0) {
   }
   for (const words of segments) {
     // Anything redirected from a secret file is read, whatever the command is.
-    const input = words.find((item) => item.redirect === 'in' && isSecretPath(item.value));
+    const input = words.find((item) => item.redirect === 'in' && isSecretWord(item.value, item.raw));
     if (input) return input.value;
-    const found = secretInSimpleCommand(words.filter((item) => item.redirect !== 'out' && item.redirect !== 'in'), depth);
+    const found = secretInSimpleCommand(words.filter((item) => item.redirect === null), depth);
     if (found) return found;
+  }
+  // A shell fed a here-document runs its body.
+  if (depth < 3 && tokens.bodies.length > 0 && tokens.some((token) => token.type === 'word' && SHELLS.has(nameOf(token)))) {
+    for (const body of tokens.bodies) {
+      const found = secretInCommand(body, depth + 1);
+      if (found) return found;
+    }
   }
   return undefined;
 }
 
 /** The secret path a tool call would read, or undefined when the call is fine. */
-export function findSecret(toolName, input = {}, cwd) {
+export function findSecret(toolName, input, cwd) {
+  const args = input !== null && typeof input === 'object' ? input : {};
   switch (toolName) {
     case 'Read':
-      return isSecretPath(input.file_path ?? '') ? input.file_path : undefined;
+      return secretFile(args.file_path, cwd);
     case 'Grep':
-      if (isSecretPath(input.path ?? '')) return input.path;
-      return secretReachedBySearch(input, cwd);
+      return secretFile(args.path, cwd) ?? secretReachedBySearch(args, cwd);
     case 'Bash':
-      return typeof input.command === 'string' ? secretInCommand(input.command) : undefined;
+      return typeof args.command === 'string' ? secretInCommand(args.command) : undefined;
     default:
       return undefined;
   }
@@ -352,6 +557,7 @@ function main() {
     } catch {
       return; // fail open
     }
+    if (call === null || typeof call !== 'object') return; // valid JSON, but not a tool call
     const secret = findSecret(call.tool_name, call.tool_input, call.cwd);
     if (!secret) return;
     const retry =

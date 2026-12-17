@@ -352,6 +352,9 @@ export function validate(root, { release = false } = {}) {
           error(where, `each group in hooks.${event} needs a "hooks" array`);
           continue;
         }
+        if ('matcher' in group && typeof group.matcher !== 'string') {
+          error(where, `the matcher of a group in hooks.${event} must be a string`);
+        }
         for (const hook of group.hooks) {
           const command = typeof hook?.command === 'string' ? hook.command : '';
           const script = /^node "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/([A-Za-z0-9_.-]+)"$/.exec(command)?.[1];

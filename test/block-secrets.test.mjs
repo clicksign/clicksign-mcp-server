@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -9,8 +9,8 @@ import { EXCLUDE_GLOB, findSecret, isSecretPath } from '../hooks/block-secrets.m
 
 const HOOK = join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), 'hooks', 'block-secrets.mjs');
 
-function run(stdin) {
-  const result = spawnSync(process.execPath, [HOOK], { input: stdin, encoding: 'utf8' });
+function run(stdin, env = {}) {
+  const result = spawnSync(process.execPath, [HOOK], { input: stdin, encoding: 'utf8', env: { ...process.env, ...env } });
   return { status: result.status, stdout: result.stdout };
 }
 
@@ -51,6 +51,32 @@ describe('block-secrets hook', () => {
     assert.equal(run('').stdout, '');
     assert.equal(run('not json').status, 0);
   });
+
+  it('allows silently a JSON value that is not a tool call', () => {
+    for (const stdin of ['null', '42', '"text"', '[]', '{}', '{"tool_name":"Read","tool_input":null}', '{"tool_name":"Bash","tool_input":"cat .env"}']) {
+      const { status, stdout } = run(stdin);
+      assert.equal(status, 0, stdin);
+      assert.equal(stdout, '', stdin);
+    }
+  });
+
+  it('denies a Read through a link to a secret file', (context) => {
+    const dir = mkdtempSync(join(tmpdir(), 'clicksign-hook-'));
+    after(() => rmSync(dir, { recursive: true, force: true }));
+    writeFileSync(join(dir, '.env'), 'TESTE=valor-ficticio\n');
+    try {
+      symlinkSync(join(dir, '.env'), join(dir, 'config.txt'));
+    } catch {
+      context.skip('this system does not allow creating links');
+      return;
+    }
+    assert.equal(findSecret('Read', { file_path: 'config.txt' }, dir), 'config.txt');
+    assert.equal(findSecret('Read', { file_path: join(dir, 'config.txt') }), join(dir, 'config.txt'));
+    assert.equal(findSecret('Grep', { pattern: 'x', path: 'config.txt' }, dir), 'config.txt');
+    writeFileSync(join(dir, 'notes.txt'), 'ok\n');
+    assert.equal(findSecret('Read', { file_path: 'notes.txt' }, dir), undefined);
+    assert.equal(findSecret('Read', { file_path: 'does-not-exist.txt' }, dir), undefined);
+  });
 });
 
 describe('block-secrets hook, shell commands', () => {
@@ -80,6 +106,83 @@ describe('block-secrets hook, shell commands', () => {
       'while read line; do echo $line; done < .env',
     ]) {
       assert.ok(secret(command), command);
+    }
+  });
+
+  it('reads the pattern and file options of each reader, not only the separate form', () => {
+    for (const command of [
+      'grep -eTOKEN .env',
+      'grep -ie TOKEN .env',
+      'grep --regexp=TOKEN .env',
+      'grep --regexp TOKEN .env',
+      'rg -eTOKEN .env',
+      'grep -fpatterns.txt .env',
+      'grep -f .env src',
+      'grep --file=.env src',
+      'sed -n -e p .env',
+      'sed -f .env x.txt',
+      'awk -f .env',
+      'Select-String -Path .env -Pattern TOKEN',
+      'Select-String TOKEN -Path .env',
+      'Get-Content -Path .env',
+      'Get-Content -LiteralPath .env',
+      'findstr /s TOKEN .env',
+      'findstr /C:TOKEN .env',
+      'findstr TOKEN /F:.env',
+    ]) {
+      assert.ok(secret(command), command);
+    }
+    for (const command of [
+      'grep -eTOKEN src',
+      'grep --regexp=.env src',
+      'grep --regexp .env src',
+      'rg -e .env src',
+      'sed -n -e .env x.txt',
+      'Select-String -Pattern .env -Path src.txt',
+      'Get-Content -Path src.txt -Tail 5',
+      'findstr /C:.env src.txt',
+    ]) {
+      assert.equal(secret(command), undefined, command);
+    }
+  });
+
+  it('applies the exclusion options only to the readers that have them', () => {
+    for (const command of ['sort -g .env', 'cat -g .env', 'head -g .env', 'uniq -g .env', 'sort -r -g .env']) {
+      assert.ok(secret(command), command);
+    }
+    for (const command of ['sort -g notes.txt', 'sort -k 2 -t , data.csv', 'head -n 5 notes.txt', "rg token -g '!.env' src", 'grep -r token src --exclude-dir=.env']) {
+      assert.equal(secret(command), undefined, command);
+    }
+  });
+
+  it('reads backslash escapes the way a shell does, and keeps Windows paths', () => {
+    for (const command of ['cat .e\\nv', 'cat .en\\v', 'cat "C:\\app\\.env"', 'cat C:\\app\\.env', 'cat .\\.env', "cat '.e'nv", 'cat .env\\\n', 'ca\\t .env', 'C:\\tools\\cat.exe C:\\app\\.env']) {
+      assert.ok(secret(command), command);
+    }
+    for (const command of ['cat .env\\.example', 'echo .e\\nv', 'cat src\\client.ts']) {
+      assert.equal(secret(command), undefined, command);
+    }
+  });
+
+  it('tells a here-document and a here-string from a file read', () => {
+    for (const command of [
+      'cat <<EOF\nhello\nEOF\ncat .env',
+      'bash <<EOF\ncat .env\nEOF',
+      'sh <<-EOF\n\tcat .env\n\tEOF',
+      'cat <<EOF | grep x\nok\nEOF\ncat < .env',
+    ]) {
+      assert.ok(secret(command), command);
+    }
+    for (const command of [
+      'cat <<EOF\nthe file is .env\ncat .env\nEOF',
+      "cat <<'EOF' > notes.md\ncat .env\nEOF",
+      'cat <<-EOF > notes.md\n\tcat .env\n\tEOF',
+      'cat <<< ".env"',
+      'grep x <<< .env',
+      'git commit -F - <<EOF\nmensagem sobre .env\nEOF',
+      'cat <<EOF\nsem fim\ncat .env',
+    ]) {
+      assert.equal(secret(command), undefined, command);
     }
   });
 
@@ -124,10 +227,17 @@ describe('block-secrets hook, search over a directory', () => {
     return dir;
   }
 
+  // The repository gets its own empty global ignore file, so the tests do not depend on the
+  // core.excludesFile of whoever runs them (one that lists .env would hide the secret file).
   const gitProject = (extra = () => {}) =>
     project((dir) => {
       extra(dir);
       spawnSync('git', ['init', '-q'], { cwd: dir });
+      const excludes = join(dir, '.git', 'empty-excludes');
+      writeFileSync(excludes, '');
+      spawnSync('git', ['config', 'core.excludesFile', excludes], { cwd: dir });
+      const configured = spawnSync('git', ['config', '--get', 'core.excludesFile'], { cwd: dir, encoding: 'utf8' }).stdout.trim();
+      assert.equal(configured, excludes, 'the test repository must use its own excludes file');
     });
 
   const search = (dir, input = {}) => findSecret('Grep', { pattern: 'TESTE', ...input }, dir);
@@ -224,6 +334,48 @@ describe('block-secrets hook, search over a directory', () => {
     it('still denies a tracked or untracked secret file that is not ignored', () => {
       const dir = gitProject();
       assert.equal(search(dir), '.env');
+    });
+
+    it('looks inside an ignored directory when an include glob can reach it', () => {
+      const dir = gitProject((root) => {
+        rmSync(join(root, '.env'));
+        writeFileSync(join(root, '.gitignore'), 'secrets/\n');
+        mkdirSync(join(root, 'secrets', 'deep'), { recursive: true });
+        writeFileSync(join(root, 'secrets', 'deep', '.env'), 'X=1\n');
+      });
+      assert.equal(search(dir), undefined, 'without an include glob the search skips ignored files');
+      assert.equal(search(dir, { glob: '*' }), 'secrets/deep/.env');
+      assert.equal(search(dir, { glob: 'secrets/**' }), 'secrets/deep/.env');
+      assert.equal(search(dir, { glob: '*.ts' }), undefined);
+      assert.equal(search(dir, { glob: ['*', EXCLUDE_GLOB].join(',') }), undefined);
+    });
+  });
+
+  describe('when the directory is too big to scan', () => {
+    const limit = { CLICKSIGN_HOOK_SCAN_LIMIT: '3' };
+    const grep = (dir, input = {}) => run(JSON.stringify({ tool_name: 'Grep', cwd: dir, tool_input: { pattern: 'TESTE', ...input } }), limit).stdout;
+    const big = () =>
+      project((root) => {
+        rmSync(join(root, '.env'));
+        mkdirSync(join(root, 'zz'));
+        writeFileSync(join(root, 'zz', '.env'), 'X=1\n');
+        for (const name of ['a.ts', 'b.ts', 'c.ts', 'd.ts']) writeFileSync(join(root, name), 'x\n');
+        mkdirSync(join(root, 'sub'));
+        writeFileSync(join(root, 'sub', 'e.ts'), 'x\n');
+      });
+
+    it('denies a search that does not exclude every secret file', () => {
+      const dir = big();
+      for (const input of [{}, { glob: '*' }, { glob: '!.env' }, { glob: '!{.env,.env.*}' }, { glob: '!sub/.env' }, { glob: '!*.pem' }]) {
+        assert.match(grep(dir, input), /too large to scan/, JSON.stringify(input));
+      }
+    });
+
+    it('allows a search that provably excludes them, or cannot reach them', () => {
+      const dir = big();
+      assert.equal(grep(dir, { glob: EXCLUDE_GLOB }), '');
+      assert.equal(grep(dir, { glob: '*.ts' }), '');
+      assert.equal(grep(dir, { type: 'ts' }), '');
     });
   });
 

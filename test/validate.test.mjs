@@ -201,6 +201,14 @@ describe('validate', () => {
     assertError(validate(dir), /hooks\/hooks\.json: each group in hooks\.PreToolUse needs a "hooks" array/);
   });
 
+  it('rejects a hook group whose matcher is not a string, and accepts one without a matcher', () => {
+    const dir = copyRepo();
+    editJson(dir, 'hooks/hooks.json', (data) => (data.hooks.PreToolUse[0].matcher = ['Read']));
+    assertError(validate(dir), /hooks\/hooks\.json: the matcher of a group in hooks\.PreToolUse must be a string/);
+    editJson(dir, 'hooks/hooks.json', (data) => delete data.hooks.PreToolUse[0].matcher);
+    assert.equal(validate(dir).errors.some((entry) => /matcher/.test(entry)), false);
+  });
+
   it('rejects a hook script that is a directory or leaves hooks/', () => {
     const dir = copyRepo();
     mkdirSync(join(dir, 'hooks', 'folder.mjs'));
