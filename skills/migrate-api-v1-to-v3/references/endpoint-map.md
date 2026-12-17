@@ -14,8 +14,8 @@ Base paths: 1.9 is `https://{host}/api/v1` (and some `/api/v2`), 3.0 is `https:/
 | Filters | None documented on lists | `filter[status]`, `filter[name]` (full name), `filter[created]`, `filter[modified]`, `filter[deadline_at]`, `sort=name` / `-name` | https://developers.clicksign.com/reference/api-listar-envelopes.md |
 | Errors | `{"errors": ["<message>"]}` | `{"errors": [{"code", "status", "title", "detail", "source": {"pointer": "/data/attributes/<field>"}}]}` | https://developers.clicksign.com/docs/mensagens-de-erro.md |
 | Rate limit | Per account, `429` when exceeded | Per account, `429` when exceeded, with `X-Rate-Limit-Remaining` and `X-Rate-Limit-Reset` (Unix time, UTC) on responses. Do not size the client by a fixed request rate: on `429`, retry with exponential backoff and jitter, wait at least until `X-Rate-Limit-Reset`, and cap the attempts. Before retrying a create that timed out, check that the resource was not already created. Notifications: 1 per minute per endpoint. Limit increases are not granted for polling: use webhooks | https://developers.clicksign.com/docs/limite-de-requisicoes.md, https://developers.clicksign.com/docs/integracao-resiliente.md, https://developers.clicksign.com/docs/notificacoes.md |
-| Deprecation (**Undocumented 1.9**) | Responses carry `Warning: 299 <host> API depreciada.`. On an account where 1.9 is blocked, non-`GET` calls (WhatsApp acceptance aside) return `403` with `{"errors": [{"message": "API descontinuada. ..."}]}` | n/a: that `403` means the integration must move to 3.0 | https://developers.clicksign.com/docs/faq-migracao.md |
-| Account readiness | n/a | The docs say the Envelope API is enabled for accounts created from 01/07/2024. An account that gets `503 service_unavailable` must contact support | https://developers.clicksign.com/docs/mensagens-de-erro.md |
+| Deprecation | Responses carry `Warning: 299 <host> API depreciada.`. On an account where 1.9 is blocked, non-`GET` calls (WhatsApp acceptance aside) return `403` with `{"errors": [{"message": "API descontinuada. ..."}]}` | n/a: that `403` means the integration must move to 3.0 | https://developers.clicksign.com/docs/faq-migracao.md |
+| Account readiness | n/a | Access to the Envelope API depends on the account being enabled. An account that gets `503 service_unavailable` must contact support | https://developers.clicksign.com/docs/mensagens-de-erro.md |
 
 JSON:API client libraries recommended by Clicksign (any language): see https://developers.clicksign.com/docs/comparativo-tecnico.md. Plain HTTP with the headers above also works.
 
@@ -30,7 +30,7 @@ The 1.9 API also routes some calls under the other prefix (for example `PATCH` a
 | `GET /api/v1/accounts` (test the token) | `GET /api/v3/envelopes` | No account endpoint in the 3.0 reference; listing envelopes validates the token | https://developers.clicksign.com/docs/primeiros-passos.md |
 | `POST /api/v1/documents` (upload) | `POST /api/v3/envelopes`, then `POST /api/v3/envelopes/{id}/documents` | Settings go to the envelope, the file to the document. Field map below | https://developers.clicksign.com/reference/api-upload-documentos.md |
 | `POST /api/v1/documents` with `signers[]` inside `document` | Envelope and document as above, then `POST .../signers`, requirements, activation, and a notification for each signer whose `send_email` is not `false` | **Undocumented 1.9.** One call creates the document, its signers and their lists, and notifies them. Each item carries signer fields (`name`, `email`, `phone_number`, `documentation`, `birthday`, `has_documentation`, `auths`, `delivery`), list fields (`sign_as`, `refusable`), `send_email` (required on every item) and `message`. Map them with the tables below; see `flows.md` | https://developers.clicksign.com/docs/guia-de-criacao-o-passo-a-passo-padrao.md |
-| `POST /api/v1/templates/{key}/documents` | `POST /api/v3/envelopes/{id}/documents` with `template: {key, data}` | `filename` ends in `.docx` | https://developers.clicksign.com/reference/criar-documento-por-modelo.md |
+| `POST /api/v1/templates/{key}/documents` | `POST /api/v3/envelopes/{id}/documents` with `template: {key, data}` | `filename` ends in `.doc` or `.docx` | https://developers.clicksign.com/reference/criar-documento-por-modelo.md |
 | `POST /api/v2/templates` (multipart) | `POST /api/v3/templates` (JSON:API, `name`, `content_base64` of the `.docx`, `color`) | Content cannot be edited later: delete and create again | https://developers.clicksign.com/reference/api-criar-modelo.md, https://developers.clicksign.com/docs/docs-modelos.md |
 | `GET /api/v2/templates` | `GET /api/v3/templates` | `403` if the plan has no templates | https://developers.clicksign.com/reference/api-listar-modelos.md |
 | `GET`, `PATCH`, `DELETE /api/v2/templates/{key}`; `POST /api/v2/templates/{key}/documents` | `GET`, `PATCH`, `DELETE /api/v3/templates/{id}`; documents as in the `/api/v1/templates/{key}/documents` row | **Undocumented 1.9.** In 3.0 only `name` and `color` change through `PATCH`; the content cannot | https://developers.clicksign.com/reference/api-visualizar-modelo.md, https://developers.clicksign.com/reference/api-editar-modelo.md, https://developers.clicksign.com/reference/api-excluir-modelo.md |
@@ -46,7 +46,7 @@ The 1.9 API also routes some calls under the other prefix (for example `PATCH` a
 | `POST /api/v1/signers` | `POST /api/v3/envelopes/{id}/signers` | Created per envelope; cannot be edited. Field map below | https://developers.clicksign.com/reference/api-criar-signatario.md, https://developers.clicksign.com/docs/signatarios.md |
 | `GET /api/v1/signers/{key}` | `GET /api/v3/envelopes/{id}/signers/{signer_id}` | | https://developers.clicksign.com/reference/api-detalhes-do-signatario.md |
 | `GET /api/v2/signers` (account-wide) | `GET /api/v3/envelopes/{id}/signers` (per envelope) | No account-wide signer listing | https://developers.clicksign.com/reference/api-listar-signatarios.md |
-| `DELETE /api/v2/signers/{key}` | `DELETE /api/v3/envelopes/{id}/signers/{signer_id}` | Only if the signer has not started signing | https://developers.clicksign.com/reference/api-excluir-signatario.md |
+| `DELETE /api/v2/signers/{key}` | `DELETE /api/v3/envelopes/{id}/signers/{signer_id}` | Refused once any document of that signer was signed | https://developers.clicksign.com/reference/api-excluir-signatario.md |
 | `POST /api/v1/documents/{key}/signers` (`signers[]`) | `POST /api/v3/envelopes/{id}/signers`; in a `running` envelope its requirements go through `bulk_requirements`; then the signer notification | **Undocumented 1.9.** Adds signers to an existing document and notifies them unless `send_email` is `false`. Items carry signer and list fields (`sign_as`, `refusable`, `auths`), plus `send_email` and `message` | https://developers.clicksign.com/reference/bulk-requirements.md, https://developers.clicksign.com/docs/signatarios.md |
 | `DELETE /api/v1/documents/{key}/signers` with `signers[]` (signer keys) | Same as `DELETE /api/v1/lists/{key}` below, or `DELETE /api/v3/envelopes/{id}/signers/{signer_id}` when the signer leaves the whole envelope | **Undocumented 1.9.** Removes the listed signers from that document. A signer key appended to the path is ignored: the keys come from `signers[]` | https://developers.clicksign.com/reference/bulk-requirements.md |
 | `POST /api/v1/signers/{key}/notify` | `POST /api/v3/envelopes/{id}/signers/{signer_id}/notifications` | **Undocumented 1.9.** Notifies one signer, with an optional `message` | https://developers.clicksign.com/reference/api-notificar-signatario.md |
@@ -74,10 +74,10 @@ The 1.9 API also routes some calls under the other prefix (for example `PATCH` a
 | `content_base64` | Document `content_base64` (same `data:<mime>;base64,` prefix) | n/a | n/a |
 | `deadline_at` | Envelope `deadline_at` (max 90 days, must be in the future) | +30 days | +30 days |
 | `auto_close` | Envelope `auto_close` | `true` | `true` |
-| `locale` | Envelope `locale` (`pt-BR`, `en-US`) | `pt-BR` | send it explicitly |
+| `locale` | Envelope `locale` (`pt-BR`, `en-US`, `es-MX`) | `pt-BR` | send it explicitly |
 | `remind_interval` | Envelope `remind_interval` (`1`, `2`, `3`, `7`, `14`, `null`) | disabled | **`3`** |
 | `block_after_refusal` | Envelope `block_after_refusal` | `true` | send it explicitly |
-| `sequence_enabled` | Signer `group`, sent on every signer (the same group for all when 1.9 had `sequence_enabled: false`) | `false` | groups always on; send it explicitly |
+| `sequence_enabled` | Signer `group`, sent at creation: it defines the signing order (`400` while `running`). With `false`, send the same `group` for every signer, because 3.0 always enforces groups | `false` | `1` |
 | `metadata` (the 1.9 pages show it only in responses) | Document `metadata`, sent with the document in webhooks | `{}` | `{}` |
 | `name`, `preview` (**Undocumented 1.9**) | No documented 3.0 attribute; ask what the code relies on before dropping them | | |
 | (none) | Envelope `name` (required), `default_subject`, `default_message`, `deadline_partial_signature_action` (optional; send it only if the integration needs it, after testing it in sandbox on the account) | | |
@@ -92,9 +92,9 @@ Sources: https://developers.clicksign.com/reference/envelope-campos-e-regras-de-
 |---|---|
 | `name`, `email`, `phone_number`, `documentation`, `birthday`, `has_documentation` | Same attributes on the 3.0 signer |
 | `location_required_enabled` | Same attribute on the signer |
-| `communicate_by` (`email`, `whatsapp`; the 1.9 API also accepts `none` and `sms`, which the 1.9 pages do not list) | `communicate_events.signature_request` (`email`, `whatsapp`, `sms`, `none`) and `communicate_events.document_signed` (`email`, `whatsapp` only: ask before mapping `none` or `sms` there) |
-| `delivery` | `communicate_events.document_signed`. `delivery: none`, which the 1.9 pages do not list, has no documented `document_signed` value: ask |
-| List `group` | Signer `group`, now per envelope instead of per document |
+| `communicate_by` (`email`, `whatsapp`; the 1.9 API also accepts `none` and `sms`, which the 1.9 pages do not list) | `communicate_events.signature_request` (`email`, `whatsapp`, `sms`, `none`) and `communicate_events.document_signed` (`email`, `whatsapp`, `none`; `none` only on accounts where Clicksign enabled it, otherwise the API refuses the call; `sms` is not documented there: ask) |
+| `delivery` | `communicate_events.document_signed`. `delivery: none`, which the 1.9 pages do not list, maps to `document_signed: none`, available only on accounts where Clicksign enabled it: confirm the account before relying on it |
+| List `group` | Signer `group`, now per envelope instead of per document and sent when the signer is created |
 | List `refusable` | Signer `refusable` |
 | List `sign_as` | Qualification requirement `role` |
 | `auths` and `*_enabled` | Authentication requirements, table below |
@@ -112,7 +112,7 @@ Each row becomes one `POST /envelopes/{id}/requirements` with `action: provide_e
 | `auths: ["whatsapp"]` | `whatsapp` | Same for WhatsApp. Only one token type per signer |
 | `auths: ["pix"]` | `pix` | CPF required |
 | `auths: ["icp_brasil"]` | `icp_brasil` | |
-| `auths: ["registro_civil"]` | None documented | The 1.9 API accepts it, but the 1.9 pages in `sources.md` do not list it, and no `registro_civil` `auth` is documented in 3.0. Ask the developer and Clicksign before mapping it |
+| `auths: ["registro_civil"]` | `registro_civil` | The 1.9 API accepts it, but the 1.9 pages in `sources.md` do not list it: confirm with the developer that the integration really used it. In 3.0 it combines with another `auth` only when the other is `handwritten` and the document has a positioned rubric, and the signer can be in up to 20 documents |
 | `auths: ["api"]` | `auto_signature` | Needs the automatic signature term, see `flows.md` |
 | `auths: ["tokenless"]` | `embedded_signature` | Signer gives name, CPF, birth date and location |
 | `auths: ["presential"]` | `presential` | Signer needs `signature_host` |

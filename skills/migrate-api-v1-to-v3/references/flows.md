@@ -80,12 +80,12 @@ POST {{BASE_URL}}/api/v1/lists?access_token={{CLICKSIGN_ACCESS_TOKEN}}
 {"list": {"document_key": "{{DOCUMENT_KEY}}", "signer_key": "{{SIGNER_KEY}}", "sign_as": "contractor", "refusable": true}}
 ```
 
-API 3.0: create the signer in the `draft` envelope, with `group` always sent, then one qualification requirement and one authentication requirement per extra check, for each document. Before reusing this payload for a signer added to a `running` envelope, test it in sandbox.
+API 3.0: create the signer in the `draft` envelope, with `group` set to the signing order (leave it out for a single group: the default is `1`), then one qualification requirement and one authentication requirement per extra check, for each document. Before reusing this payload for a signer added to a `running` envelope, test it in sandbox.
 
 ```http
 POST {{BASE_URL}}/api/v3/envelopes/{{envelope_id}}/signers
 
-{"data": {"type": "signers", "attributes": {"name": "Fulano de Tal", "email": "fulano@example.com", "documentation": "{{SIGNER_CPF}}", "birthday": "1990-01-01", "has_documentation": true, "refusable": true, "group": 1, "communicate_events": {"signature_request": "email", "signature_reminder": "email", "document_signed": "email"}}}}
+{"data": {"type": "signers", "attributes": {"name": "Fulano de Tal", "email": "fulano@example.com", "documentation": "{{SIGNER_CPF}}", "birthday": "1990-01-01", "has_documentation": true, "refusable": true, "communicate_events": {"signature_request": "email", "signature_reminder": "email", "document_signed": "email"}}}}
 ```
 
 ```http
@@ -152,7 +152,7 @@ POST {{BASE_URL}}/api/v3/auto_signature/terms
 
 `api_email` and `admin_email` are required, and the reference does not describe them. The guide asks for a user set as the API user in **Configurações > API** and for an account admin to sign the term: confirm in sandbox which addresses the API expects.
 
-Then, in each envelope, create the signer with the same `name`, `email`, `documentation` and `birthday`, a qualification requirement, and:
+Then, in each envelope, create the signer with the same `documentation`, `birthday` and `email` as the term (those are the three fields the term comparison uses), a qualification requirement, and:
 
 ```http
 POST {{BASE_URL}}/api/v3/envelopes/{{envelope_id}}/requirements

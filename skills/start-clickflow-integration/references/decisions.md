@@ -37,7 +37,7 @@ Decide silently when all three hold: the documentation defines a pattern or a re
 | Result tracking | `callback_url` on each dispatch, plus a `GET` of the execution and of its steps as the safety net (the steps carry the form answers, files and signature keys), because a lost notice is not resent | `flow-webhooks` |
 | Webhook endpoint | HTTPS, public, answers within 10 seconds, deduplicates by `event_id`, treats the body as sensitive, protects the endpoint with a URL only the system knows or an origin allowlist (the webhook has no signature) | `flow-webhooks` |
 | Status comparison | Case-insensitive (execution in lowercase, step in uppercase) | `flow-primeiros-passos` |
-| Signature `settings` | Send `name`, `deadline_at`, `locale`, `remind_interval`, `auto_close`, `block_after_refusal` explicitly instead of relying on defaults | `flow-orquestrador` |
+| Signature `settings` | Send `name`, `deadline_at`, `locale`, `remind_interval`, `auto_close`, `block_after_refusal` explicitly instead of relying on defaults, with the values the developer confirmed in the question about envelope values below | `flow-orquestrador` |
 | Changing a published flow | Unpublish, edit, publish again; a running execution keeps the definition it started with | `flow-primeiros-passos` |
 
 ## Ask (one short batch, with a suggested default)
@@ -47,6 +47,7 @@ Decide silently when all three hold: the documentation defines a pattern or a re
 | Stages and order of the journey | Changes what the person goes through | The closest example in [examples.md](examples.md) |
 | `channel` per dispatch | Changes what a real person receives | `web` when the person has no WhatsApp relationship with the business; `whatsapp` when the business already talks to them there |
 | Who signs, with which authentication, extra signers | Changes who signs and with what proof | Only the contact, authenticated by the default for their channel |
+| Envelope values that reach the signer: `deadline_at`, `remind_interval`, `block_after_refusal`, `default_message`, and whether the signer also gets the Clicksign invitation (`communicate_events`) besides the flow's channel | Changes what a real person receives | Reuse the values of the existing integration when there is one; otherwise offer 30 days for `deadline_at` (the documented default) and ask for the rest |
 | Keys of the resources the steps point to | The code cannot know them | Placeholders in config, listed in the report |
 | Rejection, refusal and expiry rules | Business rule | Treat `failed` and `canceled` as terminal and surface them to the business |
 | Identity check (`verify`) and its provider order | Billed per check and decides who passes | Ask; never default |

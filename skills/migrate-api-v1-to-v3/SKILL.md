@@ -25,7 +25,7 @@ When the developer asks for new 1.9 code or a plan to build on 1.9:
 2. Say in one or two sentences that API 1.9 is legacy, receives no new features, and that new work targets 3.0.
 3. Give the 3.0 equivalent of what they asked, mapped with [references/flows.md](references/flows.md) and [references/endpoint-map.md](references/endpoint-map.md). For example, the first call of a send is `POST /api/v3/envelopes`, not `POST /api/v1/documents`.
 4. Offer to write that 3.0 code, and wait for the developer to accept before editing the repository.
-5. If they say they need 1.9, ask what blocks 3.0. An account that gets `503 service_unavailable` on the Envelope API must ask Clicksign support to enable it (the docs say it is active for accounts created from 01/07/2024); that is the answer, not new 1.9 code.
+5. If they say they need 1.9, ask what blocks 3.0. An account that gets `503 service_unavailable` on the Envelope API must ask Clicksign support to enable it (access depends on the account being enabled); that is the answer, not new 1.9 code.
 
 ## Fixes to existing 1.9 code
 
@@ -49,7 +49,7 @@ Read what the developer shared and the relevant code in the repository. Ask for 
 - How signers are notified: Clicksign email, SMS or WhatsApp, a Clicksign email that carries a link to the developer's page (the `url` parameter), or the developer's own channel.
 - Whether the code uses webhooks, the Widget Embedded, the no-token widget, in-person signature, templates, WhatsApp acceptance (`/api/v2/acceptance_term/whatsapps`), or sign through the API (`/api/v1/sign`).
 - Which 1.9 ids (`key`, `request_signature_key`, `list_key`) are stored in their database and who reads them.
-- Whether the Clicksign account already has the Envelope API (the docs say it is active for accounts created from 01/07/2024; an account that gets `503 service_unavailable` must contact support) and a sandbox account for tests.
+- Whether the Clicksign account already has the Envelope API (access depends on the account being enabled; an account that gets `503 service_unavailable` must contact support) and a sandbox account for tests.
 
 If the developer only shared a fragment, migrate the fragment but list the assumptions you made about the rest.
 
@@ -58,7 +58,7 @@ If the developer only shared a fragment, migrate the fragment but list the assum
 Search the code for:
 
 - `/api/v1` and `/api/v2` paths, with or without a host or a trailing slash, and the hosts `app.clicksign.com` and `sandbox.clicksign.com` on their own, since the base URL often lives in configuration;
-- `access_token` in any form (query string, request params, configuration). Classify each hit by the path it goes with: the 3.0 getting-started page also shows it on `/api/v3`;
+- `access_token` in any form (query string, request params, configuration). Classify each hit by the path it goes with: on `/api/v3` it moves to the `Authorization` header (the 3.0 getting-started page says never to send it in the URL);
 - JSON roots `document`, `signer`, `list`, `batch`, `template`, `event`, `attachment`, `acceptance_term`, `hooks` and a top-level `signers`, and fields `request_signature_key`, `signer_key`, `document_key`, `list_key`, `sign_as`, `auths`, `secret_hmac_sha256`;
 - a `signers` array inside the `document` root, `send_email`, and paths `/documents/{key}/signers`, `/signers/{key}/notify` (1.9 calls the 1.9 pages in `sources.md` do not show, mapped in `endpoint-map.md`) and `/acceptance_term/whatsapps`;
 - Widget code: `embedded.min-1.0.0.js`, `new Clicksign(`, `tokenlessWidget.js`, `TokenlessWidget`;
@@ -84,7 +84,7 @@ Then apply the transport changes: `Authorization` header instead of `access_toke
 Watch these changes in behaviour, they cause most migration bugs:
 
 - activation fails unless each signer has a qualification and an authentication requirement on each document it signs;
-- the `remind_interval` default changed, and `block_after_refusal`, `locale` and each signer's `group` must be sent explicitly instead of relying on a 3.0 default;
+- the `remind_interval` default changed, and `block_after_refusal` and `locale` must be sent explicitly instead of relying on a 3.0 default, and a signer's `group` is sent at creation when the signing order matters (default `1`);
 - signers cannot be edited, and requirements can be created through `/requirements` only in `draft`;
 - notifications work only while `running`, for the active group, 1 per minute per endpoint;
 - the Widget starts with the signer id, not `request_signature_key`.

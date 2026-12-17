@@ -44,7 +44,7 @@ Source: https://developers.clicksign.com/docs/eventos.md, https://developers.cli
 
 ### Documentation gap: envelope-level events endpoint
 
-One guide (signature-viewed notifications) points at an envelope-wide path (`/envelopes/{envelope_id}/events?filter[name]=signature_started`) as if that endpoint existed. The events reference page documents only the per-document endpoint, `GET /envelopes/{envelope_id}/documents/{document_id}/events`. Treat the envelope-wide form as unconfirmed and do not call it: read `signature_started` (and any other event) from the webhook delivery instead. If the developer specifically needs a REST pull rather than a webhook, test the documented per-document endpoint first, and ask Clicksign support if a true envelope-wide endpoint is needed.
+One guide (signature-viewed notifications) points at an envelope-wide path (`/envelopes/{envelope_id}/events?filter[name]=signature_started`) but that endpoint is not public: its reference page is hidden. The public one is the per-document endpoint, `GET /envelopes/{envelope_id}/documents/{document_id}/events`. Do not call the envelope-wide form: read `signature_started` (and any other event) from the webhook delivery instead. If the developer specifically needs a REST pull rather than a webhook, test the per-document endpoint first.
 
 Source: https://developers.clicksign.com/docs/visualização-de-notificações.md, https://developers.clicksign.com/reference/api-eventos.md, https://developers.clicksign.com/reference/eventos-de-um-documento.md
 
