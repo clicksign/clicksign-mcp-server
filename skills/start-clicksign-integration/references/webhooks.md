@@ -44,7 +44,7 @@ Source: https://developers.clicksign.com/docs/eventos.md, https://developers.cli
 
 ### Reading events by REST
 
-Prefer the webhook delivery. When the developer needs a REST pull, use the per-document endpoint, `GET /envelopes/{envelope_id}/documents/{document_id}/events`, which accepts `filter[name]` (for example `signature_started`, the signature-viewed event); test it in sandbox first. The envelope-wide path (`/envelopes/{envelope_id}/events`) exists in the contract, but its reference page is hidden, so it is not a public endpoint: do not call it.
+Prefer the webhook delivery. When the developer needs a REST pull, use the per-document endpoint, `GET {{BASE_URL}}/api/v3/envelopes/{envelope_id}/documents/{document_id}/events?filter[name]=signature_started` (`signature_started` is the signature-viewed event; `filter[name]` accepts any other event name); test it in sandbox first. The envelope-wide path (`/api/v3/envelopes/{envelope_id}/events`) exists in the contract, but its reference page is hidden, so it is not a public endpoint: do not call it.
 
 Source: https://developers.clicksign.com/docs/visualização-de-notificações.md, https://developers.clicksign.com/reference/api-eventos.md, https://developers.clicksign.com/reference/eventos-de-um-documento.md
 
