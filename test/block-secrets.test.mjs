@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { describe, it } from 'node:test';
+import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { findSecret, isSecretPath } from '../hooks/block-secrets.mjs';
+import { EXCLUDE_GLOB, findSecret, isSecretPath } from '../hooks/block-secrets.mjs';
 
 const HOOK = join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), 'hooks', 'block-secrets.mjs');
 
@@ -77,5 +79,83 @@ describe('block-secrets hook', () => {
     assert.equal(run('not json').stdout, '');
     assert.equal(run('').stdout, '');
     assert.equal(run('not json').status, 0);
+  });
+});
+
+describe('block-secrets hook, search over a directory', () => {
+  const dirs = [];
+  after(() => dirs.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+
+  // A project with a secret file next to the code.
+  function project(extra = () => {}) {
+    const dir = mkdtempSync(join(tmpdir(), 'clicksign-hook-'));
+    dirs.push(dir);
+    writeFileSync(join(dir, '.env'), 'TESTE=valor-ficticio\n');
+    writeFileSync(join(dir, '.env.example'), 'TESTE=\n');
+    mkdirSync(join(dir, 'src'));
+    writeFileSync(join(dir, 'src', 'client.ts'), 'const a = 1;\n');
+    extra(dir);
+    return dir;
+  }
+
+  const search = (dir, input = {}) => findSecret('Grep', { pattern: 'TESTE', ...input }, dir);
+
+  it('denies a search over a directory that holds an unignored secret file', () => {
+    const dir = project();
+    assert.equal(search(dir), '.env');
+    assert.equal(search(dir, { path: dir }), '.env');
+    assert.equal(search(dir, { glob: '*' }), '.env');
+    assert.equal(search(dir, { output_mode: 'content' }), '.env');
+  });
+
+  it('finds a secret file in a subdirectory', () => {
+    const dir = project((root) => {
+      mkdirSync(join(root, 'config'));
+      writeFileSync(join(root, 'config', 'credentials.json'), '{}');
+      rmSync(join(root, '.env'));
+    });
+    assert.equal(search(dir), 'config/credentials.json');
+  });
+
+  it('allows the search once it excludes the secret files', () => {
+    const dir = project();
+    assert.equal(search(dir, { glob: EXCLUDE_GLOB }), undefined);
+    assert.equal(search(dir, { glob: '!.env' }), undefined);
+  });
+
+  it('allows a search whose glob or type cannot reach the secret file', () => {
+    const dir = project();
+    assert.equal(search(dir, { glob: '*.ts' }), undefined);
+    assert.equal(search(dir, { glob: 'src/**' }), undefined);
+    assert.equal(search(dir, { type: 'ts' }), undefined);
+    assert.equal(search(dir, { path: join(dir, 'src') }), undefined);
+  });
+
+  it('allows the search when the directory has no secret file, only the example', () => {
+    const dir = project((root) => rmSync(join(root, '.env')));
+    assert.equal(search(dir), undefined);
+  });
+
+  it('allows the search when git ignores the secret file', (t) => {
+    const dir = project((root) => writeFileSync(join(root, '.gitignore'), '.env\n'));
+    if (spawnSync('git', ['init', '-q'], { cwd: dir }).status !== 0) return t.skip('git is not available');
+    assert.equal(search(dir), undefined);
+  });
+
+  it('ignores secret files behind node_modules and .git', () => {
+    const dir = project((root) => {
+      rmSync(join(root, '.env'));
+      mkdirSync(join(root, 'node_modules', 'pkg'), { recursive: true });
+      writeFileSync(join(root, 'node_modules', 'pkg', '.env'), 'X=1\n');
+    });
+    assert.equal(search(dir), undefined);
+  });
+
+  it('tells the agent how to repeat the search through the hook output', () => {
+    const dir = project();
+    const { stdout } = run(JSON.stringify({ tool_name: 'Grep', cwd: dir, tool_input: { pattern: 'TESTE' } }));
+    const reason = JSON.parse(stdout).hookSpecificOutput.permissionDecisionReason;
+    assert.match(reason, /repeat it with the glob/);
+    assert.equal(run(JSON.stringify({ tool_name: 'Grep', cwd: dir, tool_input: { pattern: 'TESTE', glob: EXCLUDE_GLOB } })).stdout, '');
   });
 });
