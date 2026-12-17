@@ -42,9 +42,9 @@ On `document_closed`, download the file at `downloads.signed_file_url` immediate
 
 Source: https://developers.clicksign.com/docs/eventos.md, https://developers.clicksign.com/docs/evento-document-closed.md, https://developers.clicksign.com/docs/evento-close.md, https://developers.clicksign.com/docs/exemplo-documento.md, https://developers.clicksign.com/docs/exemplo-signers.md
 
-### Documentation gap: envelope-level events endpoint
+### Reading events by REST
 
-One guide (signature-viewed notifications) points at an envelope-wide path (`/envelopes/{envelope_id}/events?filter[name]=signature_started`) but that endpoint is not public: its reference page is hidden. The public one is the per-document endpoint, `GET /envelopes/{envelope_id}/documents/{document_id}/events`. Do not call the envelope-wide form: read `signature_started` (and any other event) from the webhook delivery instead. If the developer specifically needs a REST pull rather than a webhook, test the per-document endpoint first.
+Prefer the webhook delivery. When the developer needs a REST pull, use the per-document endpoint, `GET /envelopes/{envelope_id}/documents/{document_id}/events`, which accepts `filter[name]` (for example `signature_started`, the signature-viewed event); test it in sandbox first. The envelope-wide path (`/envelopes/{envelope_id}/events`) exists in the contract, but its reference page is hidden, so it is not a public endpoint: do not call it.
 
 Source: https://developers.clicksign.com/docs/visualização-de-notificações.md, https://developers.clicksign.com/reference/api-eventos.md, https://developers.clicksign.com/reference/eventos-de-um-documento.md
 
