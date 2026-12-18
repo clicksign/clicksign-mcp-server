@@ -4,7 +4,7 @@
 //   default    placeholders are warnings, so a draft package still validates
 //   --release  placeholders are errors, so nothing unfinished gets submitted
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
@@ -327,10 +327,61 @@ export function validate(root, { release = false } = {}) {
     }
   }
 
+  // hooks/ is for Claude Code only. OpenAI rejects hooks, so nothing in it may reach the ZIP
+  // and the plugin.json submitted to OpenAI must not declare any.
+  function checkClaudeHooks() {
+    if (!existsSync(join(root, 'hooks'))) return;
+    for (const file of packageFiles(root)) {
+      if (file.startsWith('hooks/')) error(file, 'must not be in the ZIP: OpenAI rejects hooks, which are for Claude Code only');
+    }
+    const config = readJson('hooks/hooks.json');
+    if (config === undefined) return;
+    const where = 'hooks/hooks.json';
+    const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+    if (!isObject(config) || !isObject(config.hooks)) {
+      error(where, '"hooks" must be an object keyed by event name');
+      return;
+    }
+    const guarded = config.hooks.PreToolUse;
+    if (!Array.isArray(guarded) || !guarded.some((group) => isObject(group) && Array.isArray(group.hooks) && group.hooks.length > 0)) {
+      error(where, 'must register at least one hook in "PreToolUse", the event that runs before the tool');
+    }
+    for (const [event, groups] of Object.entries(config.hooks)) {
+      if (!Array.isArray(groups)) {
+        error(where, `hooks.${event} must be an array`);
+        continue;
+      }
+      for (const group of groups) {
+        if (!isObject(group) || !Array.isArray(group.hooks)) {
+          error(where, `each group in hooks.${event} needs a "hooks" array`);
+          continue;
+        }
+        if ('matcher' in group && typeof group.matcher !== 'string') {
+          error(where, `the matcher of a group in hooks.${event} must be a string`);
+        }
+        for (const hook of group.hooks) {
+          const command = typeof hook?.command === 'string' ? hook.command : '';
+          const script = /^node "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/([A-Za-z0-9_.-]+)"$/.exec(command)?.[1];
+          if (hook?.type !== 'command' || !script) {
+            error(where, 'each hook must be {"type": "command"} running exactly: node "${CLAUDE_PLUGIN_ROOT}/hooks/<script>"');
+            continue;
+          }
+          const path = join(root, 'hooks', script);
+          const inside = !relative(join(root, 'hooks'), path).startsWith('..');
+          // statSync follows links, so compare real paths: a link to a script outside hooks/ is not inside.
+          const insideReal = inside && existsSync(path) && !relative(realpathSync(join(root, 'hooks')), realpathSync(path)).startsWith('..');
+          const isFile = insideReal && statSync(path).isFile();
+          if (!isFile) error(where, `script hooks/${script} does not exist as a file under hooks/`);
+        }
+      }
+    }
+  }
+
   function checkForbidden() {
-    for (const path of ['.app.json', 'hooks', 'hooks.json', '.codex-plugin']) {
+    for (const path of ['.app.json', 'hooks.json', '.codex-plugin']) {
       if (existsSync(join(root, path))) error(path, 'is not allowed: OpenAI rejects app references and hooks, and .codex-plugin/ is ignored when extensions.com.openai is set');
     }
+    checkClaudeHooks();
     if (plugin) {
       for (const key of ['apps', 'hooks']) if (key in plugin) error('plugin.json', `"${key}" is not allowed in a submitted plugin`);
       for (const key of ['test_credentials', 'reviewer_instructions']) {

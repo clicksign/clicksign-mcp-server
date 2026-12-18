@@ -1,0 +1,16 @@
+{
+  "description": "Blocks Claude Code from reading .env and key files, the secrets rule of the Clicksign skills.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read|Grep|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/block-secrets.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}

