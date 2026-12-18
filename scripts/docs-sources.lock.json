@@ -144,8 +144,8 @@
     "sha256": "b2d770ca4c51ca0c3af510cf9285cd3305836bf9d577c918c3919b2fe6b3c572"
   },
   "https://developers.clicksign.com/docs/form-criar-utilizar.md": {
-    "updatedAt": "2026-12-08T19:45:59.000Z",
-    "sha256": "4b87f59a0d59691d5016a31be22edd2e9c337d85e84d28f6be7bbeeaf458d6cf"
+    "updatedAt": "2026-12-16T20:13:54.000Z",
+    "sha256": "280883cc2c5b7e8c4d22cff092fb89e38e8d0ccfab332080c0972420f5b04ee5"
   },
   "https://developers.clicksign.com/docs/form-primeiros-passos.md": {
     "updatedAt": "2026-12-03T14:32:19.000Z",
@@ -220,8 +220,8 @@
     "sha256": "4a13ee87a3baca90a9c4b9265aac5e1de553fdfe27fe10986835467ae5a17ec3"
   },
   "https://developers.clicksign.com/docs/modulo-de-assinatura.md": {
-    "updatedAt": "2026-12-16T14:10:34.000Z",
-    "sha256": "4799cf130fe08fdf15bf3b9b2be74c197cc2941dca2f5decc05459c5380b473d"
+    "updatedAt": "2026-12-16T20:20:00.000Z",
+    "sha256": "bb97a1cc42894731794de6b43de48fad7f4657290631fa9265146acd55aa2963"
   },
   "https://developers.clicksign.com/docs/modulos.md": {
     "updatedAt": "2026-12-03T21:20:15.000Z",
@@ -260,8 +260,8 @@
     "sha256": "b17c1de685917da2fcfaf7d9ae4bd70dbbf56163ea7ecc2438f247c59640fb06"
   },
   "https://developers.clicksign.com/docs/visualização-de-notificações.md": {
-    "updatedAt": "2026-12-04T02:48:00.000Z",
-    "sha256": "e904d85841bd960d9c3ae03fe3bf3720138ba048f5b458563c5786365358ac1c"
+    "updatedAt": "2026-12-17T13:54:06.000Z",
+    "sha256": "31e5a771caa7b2d47efdd78e03728db6ecbe8e5c501d3c5064127342c825a509"
   },
   "https://developers.clicksign.com/llms.txt": {
     "updatedAt": null,
@@ -284,8 +284,8 @@
     "sha256": "b5ba476cd0a44fb7175699778c9efa0c79c4b8ea12f141f6b879e3fd89a8e566"
   },
   "https://developers.clicksign.com/reference/api-criar-signatario.md": {
-    "updatedAt": "2026-12-04T14:19:15.000Z",
-    "sha256": "e88ff01148fa008e2c061a900817bed8e2d1239bd216641339097e39779b484d"
+    "updatedAt": "2026-12-17T13:54:06.000Z",
+    "sha256": "12d10ee3a292ba4944c4463a1c5e84f10b1c6b965cd08d5abc4b5ce3cb9dc351"
   },
   "https://developers.clicksign.com/reference/api-criar-termo.md": {
     "updatedAt": "2026-07-20T13:56:39.000Z",
@@ -300,8 +300,8 @@
     "sha256": "caac75b73b51c4bc888adef7376d812dc871dc333d10a10f83ca9f6f56f4c56e"
   },
   "https://developers.clicksign.com/reference/api-detalhes-do-signatario.md": {
-    "updatedAt": "2026-12-04T14:19:15.000Z",
-    "sha256": "027c744b3fa0cdc80922cf62b1fde9c9e8052be51133a817dbbc17b7e4ccafa6"
+    "updatedAt": "2026-12-17T13:54:06.000Z",
+    "sha256": "e362546bf3b631e08b71612e4dad5c5f88bd6f27b539e42ba2be3eb17b062143"
   },
   "https://developers.clicksign.com/reference/api-detalhes-do-webhook.md": {
     "updatedAt": "2026-12-03T20:39:21.000Z",
@@ -376,8 +376,8 @@
     "sha256": "9e2d5a0fe0b7d8a0541b2bdb1f3e0505a027d9587175a92024b470c311a6eec5"
   },
   "https://developers.clicksign.com/reference/api-listar-signatarios.md": {
-    "updatedAt": "2026-12-04T14:19:15.000Z",
-    "sha256": "f8f4a2751461bf1c8ebd77529db2d343ec5dc8d37146ebd31d5ba6eda847222a"
+    "updatedAt": "2026-12-17T13:54:06.000Z",
+    "sha256": "a5f1bf52b13313aba556c773212f47b12e4d9dd9537d41dd5465c19a367391a4"
   },
   "https://developers.clicksign.com/reference/api-listar-webhooks.md": {
     "updatedAt": "2026-12-03T20:39:21.000Z",
@@ -500,8 +500,8 @@
     "sha256": "7c377248ec22f80cca32b25e892ec4b37d5e200bae906f592d8fb24a644f0cda"
   },
   "https://developers.clicksign.com/reference/signatario-campos-e-regras-de-negocio.md": {
-    "updatedAt": "2026-12-03T18:56:11.000Z",
-    "sha256": "ab97d401f9da0f69190b64d769fd0036f9a581b605ef5866793f78c26f7d5503"
+    "updatedAt": "2026-12-17T13:54:06.000Z",
+    "sha256": "1d85c335eb3d730d1dace6a5959b3ccda6e561ffeb48f10be164ef04ee3ff594"
   },
   "https://developers.clicksign.com/reference/visualizar-um-aceite-via-whatsapp.md": {
     "updatedAt": "2026-07-20T13:56:39.000Z",
