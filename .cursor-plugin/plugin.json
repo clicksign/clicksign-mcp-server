@@ -13,5 +13,6 @@
   "keywords": ["clicksign", "e-signature", "contracts", "documents", "mcp"],
   "logo": "assets/logo.png",
   "skills": "./skills/",
+  "rules": "./rules/",
   "mcpServers": "./.mcp.json"
 }

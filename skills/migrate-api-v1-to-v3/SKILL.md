@@ -13,7 +13,7 @@ You help a developer adapt existing code from the Clicksign API 1.9 (legacy) to 
 - Never keep a call on 1.9 as the answer to a missing feature. Explain the limitation and the 3.0 alternative.
 - Use only the official documentation listed in [references/sources.md](references/sources.md). Do not cite third-party repositories, blog posts, or what you remember about older Clicksign versions. When this skill does not settle a field or behaviour, fetch the official `.md` page; if you cannot fetch it, say what needs checking.
 - Do not invent endpoints, attributes or enum values. If the references do not cover something the code does, say so and ask.
-- Use fictitious data in every example (`fulano@example.com`, `{{SIGNER_CPF}}`, `{{CLICKSIGN_ACCESS_TOKEN}}`). For sandbox tests the CPF must still have valid check digits, or the API answers `422`. Never print, log or hard-code a real token.
+- Use fictitious data in every example (`fulano@example.com`, `{{SIGNER_CPF}}`, `{{CLICKSIGN_ACCESS_TOKEN}}`). For sandbox tests the CPF must still have valid check digits, or the API answers `422`. Never open `.env` or a secrets file: read only variable *names* from `.env.example` or the configuration schema. Never print, log or hard-code a real token. If a real secret shows up anyway, never repeat it: say in one sentence that it is now in the conversation history and must be revoked and generated again, the production token first.
 - Point tests at sandbox (`https://sandbox.clicksign.com`), with the host and token in configuration. Never call production, never deploy, never run migrations against production data. You propose and apply code changes only with the developer's approval; shipping is the developer's decision.
 - Answer in the developer's language.
 
@@ -55,7 +55,7 @@ If the developer only shared a fragment, migrate the fragment but list the assum
 
 ### 2. Inventory the 1.9 calls
 
-Search the code for:
+Searches for `access_token` and `secret_hmac_sha256` can print real values. Always exclude `.env*`, key files and local state files from every glob and grep, and use lists of file names (`grep -l`) instead of printed lines; to classify a hit, read the code around it, never the value. Search the code for:
 
 - `/api/v1` and `/api/v2` paths, with or without a host or a trailing slash, and the hosts `app.clicksign.com` and `sandbox.clicksign.com` on their own, since the base URL often lives in configuration;
 - `access_token` in any form (query string, request params, configuration). Classify each hit by the path it goes with: on `/api/v3` it moves to the `Authorization` header (the 3.0 getting-started page says never to send it in the URL);

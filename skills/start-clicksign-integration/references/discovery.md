@@ -28,7 +28,7 @@ If that system is one Clicksign's catalog lists, the next step is the question i
 
 ## Reading secrets
 
-Read only variable *names*, never values: `.env.example`, a `config/*.yml` or `settings.py` schema, or how an existing API key is referenced in code. Never open `.env`, a secrets file, a keychain, or a deployed configuration. If the project has no configuration convention yet, add `CLICKSIGN_ACCESS_TOKEN` (and, if the webhook needs it, `CLICKSIGN_WEBHOOK_SECRET`, see [webhooks.md](webhooks.md)) to a new or existing `.env.example`, matching the style already in the project.
+Read only variable *names*, never values: `.env.example`, a `config/*.yml` or `settings.py` schema, or how an existing API key is referenced in code. Never open `.env`, a secrets file, a keychain, or a deployed configuration. A search that prints matching lines opens the file too: always exclude `.env*`, key and certificate files, and local state files (for example a JSON that keeps signed URLs, tokens or sessions) from every glob and grep, and use lists of file names (`grep -l`) instead of printed lines. If a real secret shows up anyway, never repeat it: say in one sentence that it is now in the conversation history and must be revoked and generated again, the production token first. If the project has no configuration convention yet, add `CLICKSIGN_ACCESS_TOKEN` (and, if the webhook needs it, `CLICKSIGN_WEBHOOK_SECRET`, see [webhooks.md](webhooks.md)) to a new or existing `.env.example`, matching the style already in the project.
 
 ## No repository, or only pasted functions
 
